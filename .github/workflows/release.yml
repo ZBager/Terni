@@ -58,12 +58,25 @@ jobs:
         run: |
           apt-get update
           apt-get install -y --no-install-recommends ca-certificates git cmake ninja-build g++ libvulkan-dev \
-            glslc libshaderc-dev mesa-vulkan-drivers vulkan-tools
+            glslc libshaderc-dev glslang-tools mesa-vulkan-drivers vulkan-tools
+      # glslang-tools: Debian's glslang CMake package checks that glslangValidator exists.
+      # Its shaderc needs glslang and SPIRV-Tools linked beside it, so Terni links all three
+      # statically there (CMakeLists.txt), and the package needs no shaderc at run time.
       - uses: actions/checkout@v7
       - run: vulkaninfo --summary
       - run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
       - run: cmake --build build
-      - run: ctest --test-dir build --output-on-failure
+      # Debian 12's Vulkan loader (older than 1.3.234) cannot load a driver shipped with a
+      # game, and its lavapipe (Mesa 22.3) has too few storage buffers per stage for the
+      # benchmark world. CI runs these tests on a current system.
+      - run: >-
+          ctest --test-dir build --output-on-failure
+          -E "^(software_driver_parity|software_driver_alone|c_api_shipped_driver|benchmark_world|long_run)$"
+      - name: Nothing in the package needs shaderc at run time
+        run: |
+          for f in build/terni_compile_rules build/terni_run build/libterni.so; do
+            if readelf -d "$f" | grep -i shaderc; then echo "::error::$f needs shaderc"; exit 1; fi
+          done
       - name: Package
         run: |
           cmake --install build --prefix "$PACKAGE"

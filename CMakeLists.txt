@@ -49,6 +49,31 @@ if(TERNI_RULE_COMPILER)
   get_filename_component(_terni_vulkan_libdir "${Vulkan_LIBRARY}" DIRECTORY)
   find_library(SHADERC_LIB NAMES shaderc_shared shaderc HINTS ${_terni_vulkan_libdir} "$ENV{VULKAN_SDK}/Lib" REQUIRED)
   find_path(SHADERC_INCLUDE shaderc/shaderc.hpp HINTS ${Vulkan_INCLUDE_DIRS} "$ENV{VULKAN_SDK}/Include" REQUIRED)
+  # Some shaderc packages (Debian 12's) leave out the glslang and SPIRV-Tools libraries they
+  # use, and ship those only as static libraries. There Terni links shaderc statically too,
+  # with glslang and SPIRV-Tools beside it, so that its programs and the shared C libraries
+  # carry the whole compiler and need no shaderc library at run time. Most shaderc packages
+  # bring everything along.
+  set(TERNI_SHADERC_DEPENDENCIES "")
+  if(NOT WIN32)
+    include(CheckCXXSourceCompiles)
+    set(CMAKE_REQUIRED_INCLUDES ${SHADERC_INCLUDE})
+    set(CMAKE_REQUIRED_LIBRARIES ${SHADERC_LIB})
+    check_cxx_source_compiles("#include <shaderc/shaderc.h>
+int main() { shaderc_compiler_release(shaderc_compiler_initialize()); }" TERNI_SHADERC_LINKS_ALONE)
+    unset(CMAKE_REQUIRED_INCLUDES)
+    unset(CMAKE_REQUIRED_LIBRARIES)
+    if(NOT TERNI_SHADERC_LINKS_ALONE)
+      find_package(SPIRV-Tools-opt CONFIG REQUIRED)   # glslang's SPIRV library names these
+      find_package(SPIRV-Tools-link CONFIG REQUIRED)  # but does not look for them
+      find_package(glslang CONFIG REQUIRED)
+      get_filename_component(_terni_shaderc_libdir "${SHADERC_LIB}" DIRECTORY)
+      find_library(TERNI_SHADERC_COMBINED shaderc_combined HINTS ${_terni_shaderc_libdir} REQUIRED)
+      set(SHADERC_LIB ${TERNI_SHADERC_COMBINED})
+      set(TERNI_SHADERC_DEPENDENCIES glslang::SPIRV glslang::glslang)
+      message(STATUS "shaderc links only with glslang and SPIRV-Tools beside it: linking all three statically")
+    endif()
+  endif()
 endif()
 find_package(Threads REQUIRED)
 
@@ -113,7 +138,7 @@ set(TERNI_LIBRARIES terni_runtime)
 if(TERNI_RULE_COMPILER)
   terni_library(terni_core core src/rule_compiler_shaderc.cpp)
   target_include_directories(terni_core PRIVATE ${SHADERC_INCLUDE})
-  target_link_libraries(terni_core PRIVATE ${SHADERC_LIB})
+  target_link_libraries(terni_core PRIVATE ${SHADERC_LIB} ${TERNI_SHADERC_DEPENDENCIES})
   list(APPEND TERNI_LIBRARIES terni_core)
 endif()
 
@@ -518,11 +543,19 @@ if(TERNI_INSTALL_SHADERC)
 endif()
 file(RELATIVE_PATH _terni_notices_from_config ${CMAKE_INSTALL_FULL_LIBDIR}/cmake/Terni
      ${CMAKE_INSTALL_FULL_DATADIR}/licenses/terni)
+# Where Terni::core links glslang and SPIRV-Tools itself (above), its users need them too.
+set(_terni_config_dependencies "")
+if(TERNI_SHADERC_DEPENDENCIES)
+  set(_terni_config_dependencies "find_dependency(SPIRV-Tools-opt CONFIG)
+find_dependency(SPIRV-Tools-link CONFIG)
+find_dependency(glslang CONFIG)
+")
+endif()
 file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/TerniConfig.cmake
 "include(CMakeFindDependencyMacro)
 find_dependency(Vulkan)
 find_dependency(Threads)
-include(\${CMAKE_CURRENT_LIST_DIR}/TerniTargets.cmake)
+${_terni_config_dependencies}include(\${CMAKE_CURRENT_LIST_DIR}/TerniTargets.cmake)
 get_filename_component(TERNI_NOTICES_DIR \"\${CMAKE_CURRENT_LIST_DIR}/${_terni_notices_from_config}\" ABSOLUTE)
 ")
 install(FILES ${CMAKE_CURRENT_BINARY_DIR}/TerniConfig.cmake DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/Terni)
