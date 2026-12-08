@@ -1,9 +1,9 @@
 # Roadmap
 
-Terni is pre-1.0; its first release, 0.1.0, came out on 8 December 2026. What larger games
-needed first is done, and so are a reproducible benchmark, what games need before they ship,
-and smaller fields. What remains is ongoing work, integrations for game engines, and the way
-to a stable 1.0. The order is a priority, not a promise.
+Terni is pre-1.0; its first release, 0.1.0, came out on 8 December 2026. What games need
+before they ship is done, and so are a reproducible benchmark and smaller fields (small
+rates wait for a game that asks). What remains is ongoing work, integrations for game
+engines, macOS, and the way to a stable 1.0. The order is a priority, not a promise.
 
 ## Ongoing
 
@@ -166,6 +166,41 @@ without 8 and 16-bit storage.
    (`load_game({game, mod, ...})`), and `terni_check` is the one command a modder runs
    before publishing: files, errors and warnings with `file:line`, compile errors, order
    problems at run time and the same state on every device.
+
+## macOS
+
+Terni on Macs with Apple silicon, through Vulkan drivers that run on Metal: MoltenVK
+today, and KosmicKrisp (Mesa's driver for Apple GPUs) on macOS 26. Terni stays a Vulkan
+library; there is no Metal back end. On GitHub's macOS runners Terni already builds with
+Apple Clang, `mini_galaxy` reaches the same state as on every other device, and most of the
+suite passes, including the parity tests, small fields, saves, the C API and the C# wrapper.
+What stands in the way of real games:
+
+1. **Drivers that run on another API** (done): Terni lists the devices of portability
+   drivers such as MoltenVK and enables `VK_KHR_portability_subset` on them, as Vulkan
+   requires. A device with too few storage buffers says how many it has and how many the
+   game needs.
+2. **Fewer storage buffers per stage.** Every field of a game is its own buffer, and
+   every stage binds all of them. MoltenVK allows 31 per stage; the benchmark world needs
+   46, so it cannot start there. Binding only the fields a stage uses brings the
+   benchmark world under that limit and helps any device with low limits. Packing fields
+   into fewer buffers, or reaching them through buffer device addresses, would remove the
+   limit altogether; which of the two, if either, waits for a game that needs more fields
+   in one stage.
+3. **Rules that read past a field's end.** MoltenVK lists robustBufferAccess2 but does
+   not offer it, so a broken rule from a mod is not guaranteed to behave the same there as
+   on other devices. The guides say so, and `broken_rules` passes on a machine where no
+   device has it.
+4. **macOS in CI**: a job on GitHub's macOS runners that runs the suite on MoltenVK and
+   checks the `mini_galaxy` hash. The runners' GPU is virtual and KosmicKrisp finds no
+   device there, so KosmicKrisp is tested on a real Mac.
+5. **Measurements on a real Mac.** In the runners' virtual machines GPU timestamps read 0
+   and the device's clock does not follow the wall clock, so `stage_times()` and
+   `device_health()` are wrong there; results are not affected. Whether a real Mac does
+   better is checked on one, with `terni_bench` results for [Benchmark](benchmark.md).
+6. **Releases and documentation**: macOS packages from the release workflow, macOS in
+   the supported platforms of [Releases and compatibility](releases.md), and how a game
+   ships a Vulkan driver for macOS with it.
 
 ## Parked
 

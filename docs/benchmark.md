@@ -238,7 +238,7 @@ long as its compute, yet it stays ahead of all twelve threads at every size from
 </picture>
 
 Against all twelve CPU threads, the GPU's lead stops growing at about a million pops:
-the RTX 4050 computes 9 to 9.5 times faster from there on, and 1.3 to 1.8 times faster with
+the RTX 4050 computes 9 to 9.6 times faster from there on, and 1.3 to 1.8 times faster with
 every pop read back. The integrated Radeon 760M, which reads back from the memory it
 shares with the CPU, is faster than the RTX 4050 from `medium` up once everything comes
 back.
@@ -445,7 +445,7 @@ compute ms in brackets:
 | `colossal` | 142 (20.7) | 414 (275) | 3,357 | 455 |
 
 From `large` up, a tick costs about the same per pop. Compute alone, the RTX 4050 is
-59 to 61 times faster than one CPU thread and 9 to 9.5 times faster than twelve; the RTX
+59 to 61 times faster than one CPU thread and 9 to 9.6 times faster than twelve; the RTX
 4070 Ti 143 to 153 times faster than one thread and 16 to 17 times faster than sixteen.
 With every pop read back a tick takes five to seven times as long as its compute, and even so the
 RTX 4050 stays 1.6 to 1.8 times faster than its twelve threads and the RTX 4070 Ti 2.3 to 2.5

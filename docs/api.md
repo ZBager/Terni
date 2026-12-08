@@ -145,9 +145,9 @@ Runs a `Game` on one device. The `Game` must outlive it. Not thread-safe.
 | `std::vector<StageTime> stage_times()` | Per stage, in the order they run (the rules', then Terni's own, named `terni_...`): GPU time in the last tick and since the start. Never blocks |
 | `uint64_t sync_reads()` | Reads so far that waited for the GPU |
 | `DeviceHealth device_health()` | Tick times lately against the usual, and whether the device has become slow |
+| `void move_to_device(device)` | Continues on another device with the same state, bit for bit; handles and `read_each_tick` ids stay valid. Throws, changing nothing, if the device cannot be used |
 | `void move_to_device(device, widen_small_fields)` | The same, with another `GameSimOptions::widen_small_fields` from here on (for tests) |
 | `bool widened()` | Small fields are stored in 32 bits here |
-| `void move_to_device(device)` | Continues on another device with the same state, bit for bit; handles and `read_each_tick` ids stay valid. Throws, changing nothing, if the device cannot be used |
 
 ### Small types
 

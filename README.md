@@ -63,7 +63,8 @@ in development, but the API can still change between minor versions
 | --- | --- |
 | Linux | Developed and tested here: NVIDIA (proprietary driver), AMD (RADV), lavapipe |
 | Windows | Visual Studio 2022 and 2026 (MSVC), and MinGW-w64 (MSYS2). Continuous integration runs the whole test suite with both, on lavapipe; the suite and the benchmark also pass on an RTX 4070 Ti and an AMD integrated GPU, with the same state as on Linux |
-| macOS, consoles, web | Not supported |
+| macOS | Not supported yet; planned through MoltenVK and KosmicKrisp ([Roadmap](docs/roadmap.md#macos)) |
+| Consoles, web | Not supported |
 | GPUs | Vulkan 1.3 with synchronization2; no 64-bit shader features needed. Intel: the benchmark gives identical results on an HD Graphics 620; the test suite has not yet run on an Intel GPU |
 
 ## Quick start

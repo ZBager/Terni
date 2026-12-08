@@ -25,7 +25,7 @@ With FetchContent:
 
 ```cmake
 include(FetchContent)
-FetchContent_Declare(terni GIT_REPOSITORY https://github.com/ZBager/Terni.git GIT_TAG main)   # pin a release tag once there is one
+FetchContent_Declare(terni GIT_REPOSITORY https://github.com/ZBager/Terni.git GIT_TAG v0.1.0)   # a release tag
 FetchContent_MakeAvailable(terni)
 target_link_libraries(my_game PRIVATE Terni::core)
 ```

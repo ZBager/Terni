@@ -3,6 +3,17 @@
 Terni follows semantic versioning from 1.0. Before 1.0, any minor version may change
 the API; changes are listed here.
 
+## Unreleased
+
+- Vulkan drivers layered on another API, such as MoltenVK on Metal, are listed as devices
+  (`VK_KHR_portability_enumeration`), and their devices get `VK_KHR_portability_subset`
+  as the specification requires. Nothing changes on Linux or Windows.
+- A device with too few storage buffers per shader stage names both numbers in its error:
+  how many it has and how many the game needs.
+- The CMake function `terni_add_shaders`, never documented, is now `terni_test_shaders` and
+  exists only when Terni's tests are built. A host that compiles compute shaders of its own
+  against Terni's GLSL library uses the installed `share/terni/shaders` with its own tools.
+
 ## 0.1.0 (2026-12-08)
 
 The first public version. Terni runs the tick of a grand-strategy game as Vulkan compute
@@ -52,8 +63,9 @@ multiplayer.
   without 8 and 16-bit storage (`DeviceInfo::small_fields`) stores them in 32 bits with
   the same results (`GameSim::widened()`; `GameSimOptions::widen_small_fields` does so
   anywhere, for tests).
-- `DIV_DEFINE(a, name)` gives exactly `a / D.name` without dividing. Only software devices
-  gain much from it, so new rules should divide plainly.
+- `DIV_DEFINE(a, name)` gives exactly `a / D.name` without dividing. With one division per
+  row GPUs gain little or nothing from it, so new rules should divide plainly; only rules
+  with several divisions per row, and software devices, gain much.
 
 ### Entities that come and go
 

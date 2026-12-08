@@ -279,7 +279,8 @@ static void state_and_modifiers(void) {
     OK(terni_begin_tick(w));
     CHECK(terni_tick_in_flight(w));
     int32_t ready = 0;
-    while (!ready) OK(terni_tick_ready(w, &ready));
+    while (!ready && terni_tick_ready(w, &ready) == TERNI_OK) {}  // a failure ends the wait (no device, say)
+    CHECK(ready);
     OK(terni_end_tick(w));
     CHECK(!terni_tick_in_flight(w));
     uint32_t issues = 99;
@@ -427,6 +428,21 @@ static void renderer_gpu(void) {
     memset(&info, 0, sizeof info);
     info.sType = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO;
     info.pApplicationInfo = &app;
+#ifdef VK_KHR_portability_enumeration
+    /* as a renderer on macOS does, to see drivers layered on Metal (MoltenVK) */
+    const char* portability = VK_KHR_PORTABILITY_ENUMERATION_EXTENSION_NAME;
+    uint32_t extension_count = 0;
+    vkEnumerateInstanceExtensionProperties(NULL, &extension_count, NULL);
+    VkExtensionProperties* props = (VkExtensionProperties*)calloc(extension_count ? extension_count : 1, sizeof *props);
+    if (props && vkEnumerateInstanceExtensionProperties(NULL, &extension_count, props) >= VK_SUCCESS)
+        for (uint32_t i = 0; i < extension_count; ++i)
+            if (strcmp(props[i].extensionName, portability) == 0) {
+                info.flags |= VK_INSTANCE_CREATE_ENUMERATE_PORTABILITY_BIT_KHR;
+                info.enabledExtensionCount = 1;
+                info.ppEnabledExtensionNames = &portability;
+            }
+    free(props);
+#endif
     VkInstance instance = VK_NULL_HANDLE;
     if (vkCreateInstance(&info, NULL, &instance) != VK_SUCCESS) {
         CHECK(!"a renderer's Vulkan instance");
@@ -595,6 +611,18 @@ int main(int argc, char** argv) {
         shipped_driver_alone(argv[2]);
         printf("test_c_api --shipped-driver-alone: %s\n", failures == 0 ? "PASS" : "FAIL");
         return failures == 0 ? 0 : 1;
+    }
+    // Without a usable device every later call fails, and what those calls leave behind is not safe to read.
+    uint32_t devices = 0;
+    int usable = 0;
+    if (terni_device_count(&devices) == TERNI_OK)
+        for (uint32_t i = 0; i < devices; ++i) {
+            terni_device d;
+            usable |= terni_device_info(i, &d) == TERNI_OK && d.usable;
+        }
+    if (!usable) {
+        printf("test_c_api: FAIL (no usable Vulkan device)\n");
+        return 1;
     }
     library_and_game();
     renderer_gpu();

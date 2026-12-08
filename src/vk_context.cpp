@@ -89,18 +89,26 @@ VkInstance create_instance(bool enable_validation, bool* no_driver = nullptr) {
     ci.pApplicationInfo = &app;
     ci.enabledLayerCount = static_cast<uint32_t>(layers.size());
     ci.ppEnabledLayerNames = layers.data();
+    std::vector<const char*> extensions;
 #ifdef VK_LUNARG_direct_driver_loading
-    const char* direct = VK_LUNARG_DIRECT_DRIVER_LOADING_EXTENSION_NAME;
     VkDirectDriverLoadingListLUNARG drivers{VK_STRUCTURE_TYPE_DIRECT_DRIVER_LOADING_LIST_LUNARG};
     if (!added_drivers().empty()) {
         drivers.mode = VK_DIRECT_DRIVER_LOADING_MODE_INCLUSIVE_LUNARG;  // next to the system's drivers
         drivers.driverCount = static_cast<uint32_t>(added_drivers().size());
         drivers.pDrivers = added_drivers().data();
         ci.pNext = &drivers;
-        ci.enabledExtensionCount = 1;
-        ci.ppEnabledExtensionNames = &direct;
+        extensions.push_back(VK_LUNARG_DIRECT_DRIVER_LOADING_EXTENSION_NAME);
     }
 #endif
+#ifdef VK_KHR_portability_enumeration
+    // Drivers layered on another API (MoltenVK on Metal) are listed only to programs that ask.
+    if (have_instance_extension(VK_KHR_PORTABILITY_ENUMERATION_EXTENSION_NAME)) {
+        extensions.push_back(VK_KHR_PORTABILITY_ENUMERATION_EXTENSION_NAME);
+        ci.flags |= VK_INSTANCE_CREATE_ENUMERATE_PORTABILITY_BIT_KHR;
+    }
+#endif
+    ci.enabledExtensionCount = static_cast<uint32_t>(extensions.size());
+    ci.ppEnabledExtensionNames = extensions.empty() ? nullptr : extensions.data();
 
     VkInstance instance = VK_NULL_HANDLE;
     const VkResult result = vkCreateInstance(&ci, nullptr, &instance);
@@ -362,6 +370,8 @@ VulkanContext::VulkanContext(uint32_t device_index, bool enable_validation) {
     dci.queueCreateInfoCount = 1;
     dci.pQueueCreateInfos = &qci;
     if (calibrated) extensions.push_back(calibrated);
+    // A device that implements Vulkan only in part (on Metal, say) must have this enabled.
+    if (have_device_extension(physical_, "VK_KHR_portability_subset")) extensions.push_back("VK_KHR_portability_subset");
     dci.enabledExtensionCount = static_cast<uint32_t>(extensions.size());
     dci.ppEnabledExtensionNames = extensions.empty() ? nullptr : extensions.data();
     VK_CHECK(vkCreateDevice(physical_, &dci, nullptr, &device_));
