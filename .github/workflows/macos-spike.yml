@@ -58,6 +58,18 @@ jobs:
             if VK_DRIVER_FILES="$icd" "$VI" --summary; then echo "$icd" >> "$RUNNER_TEMP/usable.txt"; fi
           done
           echo "=== drivers with a device:"; cat "$RUNNER_TEMP/usable.txt"
+      - name: The limits behind the failures (storage buffers, timestamps, robustness)
+        continue-on-error: true
+        run: |
+          VI="$VULKAN_SDK/bin/vulkaninfo"; [ -x "$VI" ] || VI=vulkaninfo
+          for icd in $(cat "$RUNNER_TEMP/usable.txt"); do
+            echo "=== $icd"
+            for mab in "" 1; do
+              echo "--- MVK_CONFIG_USE_METAL_ARGUMENT_BUFFERS=${mab:-unset}"
+              MVK_CONFIG_USE_METAL_ARGUMENT_BUFFERS=$mab VK_DRIVER_FILES="$icd" "$VI" 2>/dev/null | grep -i -E \
+                "maxPerStageDescriptorStorageBuffers|maxPerStageResources|maxDescriptorSetStorageBuffers|maxStorageBufferRange|timestampPeriod|timestampComputeAndGraphics|robustBufferAccess|robustness2|calibrated_timestamps|portability_subset|storageBuffer8BitAccess|storageBuffer16BitAccess" | sort -u
+            done
+          done
       - run: brew install ninja
       - name: Configure
         id: configure
@@ -83,6 +95,14 @@ jobs:
             echo "::endgroup::"
           done
           exit $status
+      - name: The benchmark world's test with Metal argument buffers (more buffers per stage)
+        if: steps.build.outcome == 'success'
+        continue-on-error: true
+        timeout-minutes: 20
+        run: |
+          for icd in $(cat "$RUNNER_TEMP/usable.txt"); do
+            MVK_CONFIG_USE_METAL_ARGUMENT_BUFFERS=1 VK_DRIVER_FILES="$icd" ./build/test_bench || true
+          done
       - name: The benchmark world, tiny and medium
         if: steps.build.outcome == 'success'
         continue-on-error: true

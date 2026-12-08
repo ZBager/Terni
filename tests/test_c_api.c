@@ -427,6 +427,21 @@ static void renderer_gpu(void) {
     memset(&info, 0, sizeof info);
     info.sType = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO;
     info.pApplicationInfo = &app;
+#ifdef VK_KHR_portability_enumeration
+    /* as a renderer on macOS does, to see drivers layered on Metal (MoltenVK) */
+    const char* portability = VK_KHR_PORTABILITY_ENUMERATION_EXTENSION_NAME;
+    uint32_t extension_count = 0;
+    vkEnumerateInstanceExtensionProperties(NULL, &extension_count, NULL);
+    VkExtensionProperties* props = (VkExtensionProperties*)calloc(extension_count ? extension_count : 1, sizeof *props);
+    if (props && vkEnumerateInstanceExtensionProperties(NULL, &extension_count, props) >= VK_SUCCESS)
+        for (uint32_t i = 0; i < extension_count; ++i)
+            if (strcmp(props[i].extensionName, portability) == 0) {
+                info.flags |= VK_INSTANCE_CREATE_ENUMERATE_PORTABILITY_BIT_KHR;
+                info.enabledExtensionCount = 1;
+                info.ppEnabledExtensionNames = &portability;
+            }
+    free(props);
+#endif
     VkInstance instance = VK_NULL_HANDLE;
     if (vkCreateInstance(&info, NULL, &instance) != VK_SUCCESS) {
         CHECK(!"a renderer's Vulkan instance");
