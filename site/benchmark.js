@@ -2,13 +2,13 @@
 
 // Linux desktop rows from bench/charts/results.csv. Times are in milliseconds.
 const tiers = [
-  { pops: 1_024, compute: 0.0235, ui: 0.0518, full: 0.0532, cpu: 0.0277 },
-  { pops: 50_000, compute: 0.0322, ui: 0.0619, full: 0.1336, cpu: 0.229 },
-  { pops: 1_000_000, compute: 0.1596, ui: 0.1788, full: 1.5596, cpu: 3.0605 },
-  { pops: 6_000_000, compute: 1.2661, ui: 1.379, full: 9.3634, cpu: 17.6853 },
-  { pops: 10_000_000, compute: 2.1363, ui: 2.3315, full: 14.5307, cpu: 31.1113 },
-  { pops: 50_000_000, compute: 10.4189, ui: 10.7534, full: 71.4535, cpu: 151.0357 },
-  { pops: 100_000_000, compute: 20.6711, ui: 20.9651, full: 142.5059, cpu: 302.3168 },
+  { pops: 1_024, compute: 0.0235, ui: 0.0587, full: 0.0531, cpu: 0.0273 },
+  { pops: 50_000, compute: 0.0323, ui: 0.0619, full: 0.1252, cpu: 0.2349 },
+  { pops: 1_000_000, compute: 0.1566, ui: 0.1807, full: 1.3328, cpu: 3.1407 },
+  { pops: 6_000_000, compute: 1.0919, ui: 1.2228, full: 7.9502, cpu: 18.2302 },
+  { pops: 10_000_000, compute: 1.8529, ui: 2.0445, full: 12.3573, cpu: 31.1733 },
+  { pops: 50_000_000, compute: 9.5645, ui: 9.953, full: 64.8769, cpu: 152.831 },
+  { pops: 100_000_000, compute: 19.0308, ui: 19.4413, full: 129.438, cpu: 308.875 },
 ];
 
 const modes = {

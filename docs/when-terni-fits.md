@@ -35,13 +35,13 @@ threads), total time per tick with every pop read back:
 
 | Pops | RTX 4050 | CPU, 1 thread | CPU, 12 threads |
 | ---: | ---: | ---: | ---: |
-| 1,024 | 0.065 ms | 0.029 ms | 0.030 ms |
-| 50,000 | 0.23 ms | 1.5 ms | 0.24 ms |
-| 1,000,000 | 3.8 ms | 30 ms | 4.5 ms |
-| 10,000,000 | 31 ms | 311 ms | 47 ms |
+| 1,024 | 0.065 ms | 0.030 ms | 0.030 ms |
+| 50,000 | 0.20 ms | 1.6 ms | 0.23 ms |
+| 1,000,000 | 3.5 ms | 30 ms | 4.6 ms |
+| 10,000,000 | 26 ms | 297 ms | 46 ms |
 
 With a thousand pops the CPU is twice as fast. At 50,000 the GPU and all 12 CPU threads
-are even. From a million on, the GPU leads, and by far more when only what the
+are about even. From a million on, the GPU leads, and by far more when only what the
 interface shows is read back (below). On the desktop's RTX 4070 Ti the GPU already
 leads at 50,000 pops (0.13 ms against 0.23 ms on 16 threads).
 
@@ -68,9 +68,9 @@ traffic often costs more than the computing:
 
 | `medium` (1,000,000 pops), RTX 4050 laptop | Per tick |
 | --- | ---: |
-| The rules alone | 0.50 to 0.58 ms |
-| Every pop read back (31 MiB) | 3.8 ms |
-| Only what the map and interface show | 0.65 ms |
+| The rules alone | 0.44 to 0.52 ms |
+| Every pop read back (26 MiB) | 2.8 to 3.5 ms |
+| Only what the map and interface show | 0.56 ms |
 
 A discrete GPU reads back over PCIe; an integrated one shares the system's memory and
 pays less. So subscribe with `read_each_tick` to the fields your interface shows, read

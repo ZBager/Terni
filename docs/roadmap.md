@@ -145,8 +145,12 @@ four times the memory it needs, and large worlds are limited by memory, not arit
 2. **Small rates**: a `rate16` (Q2.14, from -2 up to 2), for percentages and
    multipliers. Writes round, so changes too small to show are lost; whether that is worth
    it waits for a game that asks.
-3. **The benchmark world with small fields**: a new version of it, with every result measured
-   again.
+3. **The benchmark world with small fields** (done): `terni_bench 2` stores a pop's job, its
+   province and the refs to empires and markets in 8 and 16 bits, and ends in the same state as
+   version 1. With every pop read back a tick takes 9 to 17% less time on the RTX 4050 laptop
+   and the desktop's RTX 4070 Ti, and 11% less on the Radeon 760M at `medium`; lavapipe and
+   the CPU reference do not change ([Benchmark](benchmark.md)). The desktop with Windows and
+   the other machines still have results of version 1.
 
 To measure: Windows drivers and discrete GPUs, and the parity test on them; a real device
 without 8 and 16-bit storage.
