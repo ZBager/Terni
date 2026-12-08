@@ -11,6 +11,8 @@ namespace terni::bench {
 
 // ---------------------------------------------------------------------------------------
 // The rules. Each has a twin in cpu_reference.cpp; change both together, and BENCH_VERSION.
+// Small fields are read and written with functions (province_owner(p), pop_job_set(i, v));
+// POP_HOME and ARMY_HOME read a ref16 or, in worlds of more provinces, a 32-bit ref.
 // ---------------------------------------------------------------------------------------
 
 // Pops work: output by size, skill and the province's modifiers (its own and its
@@ -19,13 +21,13 @@ namespace terni::bench {
 const char* POP_WORK = R"(
 void main() {
     FOR_EACH_POP(i) {
-        const uint p = pop_home[i];
-        const uint k = province_market[p] * GOODS + uint(pop_job[i]);
+        const uint p = POP_HOME(i);
+        const uint k = province_market(p) * GOODS + pop_job(i);
         const int bonus = fx_clamp(FX_ONE + province_mod_output(p), FX_ONE / 10, 4 * FX_ONE);
         const int made = fx_mul(fx_mul(fx_mul(pop_size[i], pop_skill[i]), bonus), D.output_per_person);
         pop_made[i] = made;
         const int income = fx_mul(made, market_price[k]);
-        const int tax = fx_mul(income, empire_tax_rate[province_owner[p]]);
+        const int tax = fx_mul(income, empire_tax_rate[province_owner(p)]);
         pop_paid[i] = tax;
         pop_wealth[i] = fx_clamp(pop_wealth[i] + income - tax, 0, WEALTH_MAX);
     }
@@ -36,7 +38,7 @@ void main() {
 const char* POP_CONSUME = R"(
 void main() {
     FOR_EACH_POP(i) {
-        const uint m = province_market[pop_home[i]];
+        const uint m = province_market(POP_HOME(i));
         int cost = 0;
         for (uint g = 0u; g < GOODS; ++g) {
             cost += fx_mul(fx_mul(pop_size[i], NEED[g]), market_price[m * GOODS + g]);
@@ -53,14 +55,14 @@ void main() {
 const char* POP_GROWTH = R"(
 void main() {
     FOR_EACH_POP(i) {
-        const uint p = pop_home[i];
+        const uint p = POP_HOME(i);
         const int growth = D.base_growth + fx_mul(pop_satisfaction[i] - D.sat_neutral, D.sat_growth) +
                            province_mod_pop_growth(p) - fx_mul(province_unrest[p], D.unrest_decline);
         pop_size[i] = fx_clamp(pop_size[i] + fx_mul(pop_size[i], growth), POP_MIN, POP_MAX);
         if (pop_satisfaction[i] < D.sat_neutral && rng_below(rng_roll(i, terni.tick, 1u), D.job_change_chance)) {
-            const uint m = province_market[p] * GOODS, job = uint(pop_job[i]);
+            const uint m = province_market(p) * GOODS, job = pop_job(i);
             const uint other = (job + 1u + rng_roll(i, terni.tick, 2u) % (GOODS - 1u)) % GOODS;
-            if (market_price[m + other] > market_price[m + job]) pop_job[i] = int(other);
+            if (market_price[m + other] > market_price[m + job]) pop_job_set(i, other);
         }
     }
 }
@@ -71,17 +73,19 @@ void main() {
 const char* ARMY_UPKEEP = R"(
 void main() {
     FOR_EACH_ARMY(a) {
-        const uint p = army_home[a];
-        if (army_fresh[a] != 0) {
-            army_fresh[a] = 0;
-            army_strength[a] = 20 + fx_min(province_population[p] / 1000, 80);
+        const uint p = ARMY_HOME(a);
+        int strength = army_strength(a);
+        if (army_fresh(a) != 0u) {
+            army_fresh_set(a, 0u);
+            strength = 20 + fx_min(province_population[p] / 1000, 80);
         }
-        army_strength[a] -= 1 + int(rng_roll(a, terni.tick, 4u) & 3u);
-        if (army_strength[a] <= 0) {
+        strength -= 1 + int(rng_roll(a, terni.tick, 4u) & 3u);
+        army_strength_set(a, strength);
+        if (strength <= 0) {
             army_destroy(a);
         } else {
             atomicAdd(province_garrison[p], 1);
-            atomicAdd(empire_upkeep[province_owner[p]], army_strength[a] * D.army_upkeep);
+            atomicAdd(empire_upkeep[province_owner(p)], strength * D.army_upkeep);
         }
     }
 }
@@ -118,7 +122,7 @@ void main() {
             paid += to_agg(pop_paid[i]);
             satisfaction += pop_satisfaction[i];
             wealth = add_i64(wealth, i64_from_int(pop_wealth[i]));
-            atomicAdd(s_supply[pop_job[i]], to_agg(pop_made[i]));
+            atomicAdd(s_supply[pop_job(i)], to_agg(pop_made[i]));
             for (uint g = 0u; g < GOODS; ++g) atomicAdd(s_demand[g], to_agg(fx_mul(pop_size[i], NEED[g])));
         }
         s_people[t] = people;
@@ -136,13 +140,13 @@ void main() {
             workgroup_sync();
         }
         if (t < GOODS) {
-            const uint k = province_market[p] * GOODS + t;
+            const uint k = province_market(p) * GOODS + t;
             atomicAdd(market_supply[k], s_supply[t]);
             atomicAdd(market_demand[k], s_demand[t]);
         }
         if (t == 0u) {
             const int mood = rows == 0u ? 0 : s_satisfaction[0] / int(rows);
-            const uint e = province_owner[p];
+            const uint e = province_owner(p);
             province_population[p] = s_people[0];
             province_wealth[p] = s_wealth[0];
             province_satisfaction[p] = mood;
@@ -197,7 +201,7 @@ void main() {
 
 namespace {
 
-std::string shared_constants() {
+std::string shared_constants(const BenchConfig& c) {
     std::ostringstream o;
     o.imbue(std::locale::classic());
     auto array = [&](const char* name, const int32_t* v) {
@@ -209,6 +213,8 @@ std::string shared_constants() {
     array("BASE_PRICE", BASE_PRICE);
     array("NEED", NEED);
     o << "const int POP_MIN = " << POP_MIN << ", POP_MAX = " << POP_MAX << ", WEALTH_MAX = " << WEALTH_MAX << ";\n";
+    o << (c.small_home() ? "#define POP_HOME(i) pop_home(i)\n#define ARMY_HOME(a) army_home(a)\n"
+                         : "#define POP_HOME(i) pop_home[i]\n#define ARMY_HOME(a) army_home[a]\n");
     return o.str();
 }
 
@@ -252,6 +258,7 @@ std::string BenchConfig::check() const {
     if (provinces == 0 || pops_per_province == 0 || empires == 0 || markets == 0)
         return "every size must be at least 1";
     if (empires > provinces || markets > provinces) return "there must be no more empires or markets than provinces";
+    if (empires > 65535 || markets > 65535) return "at most 65535 empires and markets (provinces refer to them with ref16)";
     if (pops() > 0x7FFFFFFFull) return "too many pops (at most 2^31)";
     if (pops_per_province > 100000) return "at most 100000 pops per province";  // province sums stay in 32 bits
     return "";
@@ -294,8 +301,8 @@ std::unique_ptr<Game> build_world(const BenchConfig& c) {
     b.field(market, "demand", FieldType::Agg, "", GOODS);
 
     const uint32_t province = b.entity("province", c.provinces);
-    b.field(province, "owner", FieldType::Ref, "empire");
-    b.field(province, "market", FieldType::Ref, "market");
+    b.field(province, "owner", FieldType::Ref16, "empire");  // at most 1,000 empires and 5,000 markets
+    b.field(province, "market", FieldType::Ref16, "market");
     b.field(province, "first_pop", FieldType::Count);
     b.field(province, "pop_rows", FieldType::Count);
     b.field(province, "population", FieldType::Agg);
@@ -306,10 +313,11 @@ std::unique_ptr<Game> build_world(const BenchConfig& c) {
     b.field(province, "garrison", FieldType::Agg);
     b.field(province, "raise", FieldType::Count);
 
+    const FieldType home = c.small_home() ? FieldType::Ref16 : FieldType::Ref;
     const uint32_t pop = b.entity("pop", static_cast<uint32_t>(c.pops()));
-    b.field(pop, "home", FieldType::Ref, "province");
+    b.field(pop, "home", home, "province");
     b.field(pop, "size", FieldType::Quantity);
-    b.field(pop, "job", FieldType::Int);
+    b.field(pop, "job", FieldType::Count8);  // one of the GOODS
     b.field(pop, "skill", FieldType::Rate);
     b.field(pop, "wealth", FieldType::Quantity);
     b.field(pop, "satisfaction", FieldType::Rate);
@@ -318,9 +326,9 @@ std::unique_ptr<Game> build_world(const BenchConfig& c) {
 
     const uint32_t army = b.entity("army", c.army_capacity());
     b.entity_dynamic(army);
-    b.field(army, "home", FieldType::Ref, "province");
-    b.field(army, "strength", FieldType::Int);
-    b.field(army, "fresh", FieldType::Int, "", 1, 1);
+    b.field(army, "home", home, "province");
+    b.field(army, "strength", FieldType::Int8);  // at most 100
+    b.field(army, "fresh", FieldType::Count8, "", 1, 1);
     b.spawn(army, "province", "raise", "home");
 
     for (const auto& d : DEFINES) {
@@ -336,7 +344,7 @@ std::unique_ptr<Game> build_world(const BenchConfig& c) {
     b.bundle("reform", {{stability, fx::rate(1, 10)}, {output, fx::rate(5, 100)}});
     b.modifier_capacity(1u << 16);
 
-    const std::string constants = shared_constants();
+    const std::string constants = shared_constants(c);
     b.stage("pop_work", "pop", constants + POP_WORK);
     b.stage("pop_consume", "pop", constants + POP_CONSUME);
     b.stage("army_upkeep", "army", constants + ARMY_UPKEEP, {"province.garrison", "empire.upkeep"});

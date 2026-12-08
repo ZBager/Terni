@@ -87,6 +87,13 @@ void set64(int32_t* words, size_t i, int64_t v) {
 }
 int64_t add64(int64_t a, int64_t b) { return static_cast<int64_t>(static_cast<uint64_t>(a) + static_cast<uint64_t>(b)); }
 
+template <class T>
+std::vector<T> narrowed(const std::vector<int32_t>& words) {
+    std::vector<T> out(words.size());
+    for (size_t i = 0; i < words.size(); ++i) out[i] = static_cast<T>(words[i]);
+    return out;
+}
+
 void atomic_add(int32_t& target, int32_t v) { std::atomic_ref<int32_t>(target).fetch_add(v, std::memory_order_relaxed); }
 
 // Rows per thread below which a loop is not split further (roughly equal work per chunk).
@@ -100,9 +107,17 @@ struct CpuWorld::Impl {
     ThreadPool pool;
     uint64_t tick = 0;
 
-    // Every field, laid out as Terni lays it out on the GPU, and the rows in use.
+    // Every field, laid out as Terni lays it out on the GPU, and the rows in use. The small
+    // fields live in arrays of their own width instead (their columns here go unused).
     std::vector<std::vector<std::vector<int32_t>>> columns;  // [entity][field]
     std::vector<uint32_t> count;
+    struct Small {
+        std::vector<uint16_t> owner, market;  // province
+        std::vector<uint8_t> job;             // pop
+        std::vector<int8_t> strength;         // army
+        std::vector<uint8_t> fresh;
+        std::vector<uint16_t> pop_home, army_home;  // where config.small_home()
+    } small;
 
     // the dynamic armies
     std::vector<uint8_t> alive, prev;  // prev: alive when the last tick ended
@@ -127,16 +142,45 @@ struct CpuWorld::Impl {
     // per-thread sums: [thread][market * 2 * GOODS + good] (supply, then demand), [thread][empire]
     std::vector<std::vector<int32_t>> part_goods, part_empire;
 
-    int32_t* f(uint32_t e, const char* name) {
+    std::vector<int32_t>& column(uint32_t e, const char* name) {
         const int i = game.entities[e].field_index(name);
         if (i < 0) throw std::logic_error(std::string("bench world has no field ") + name);
-        return columns[e][size_t(i)].data();
+        return columns[e][size_t(i)];
+    }
+    int32_t* f(uint32_t e, const char* name) { return column(e, name).data(); }
+
+    // A field's first `n` values as the host sees them, one word each.
+    std::vector<int32_t> words(uint32_t e, const FieldDef& fd, size_t n) const {
+        auto widen = [n](const auto& v) {
+            std::vector<int32_t> w(n);
+            for (size_t i = 0; i < n; ++i) w[i] = static_cast<int32_t>(v[i]);
+            return w;
+        };
+        const bool home = fd.name == "home" && config.small_home();
+        if (e == PROVINCE && fd.name == "owner") return widen(small.owner);
+        if (e == PROVINCE && fd.name == "market") return widen(small.market);
+        if (e == POP && fd.name == "job") return widen(small.job);
+        if (e == POP && home) return widen(small.pop_home);
+        if (e == ARMY && fd.name == "strength") return widen(small.strength);
+        if (e == ARMY && fd.name == "fresh") return widen(small.fresh);
+        if (e == ARMY && home) return widen(small.army_home);
+        const auto& c = columns[e][size_t(game.entities[e].field_index(fd.name))];
+        return std::vector<int32_t>(c.begin(), c.begin() + std::ptrdiff_t(n * fd.size * fd.words()));
     }
 
     Impl(const Game& g, const BenchConfig& c, unsigned threads) : game(g), config(c), pool(threads) {
         for (const auto& t : g.tables) {
             columns.push_back(t.columns);
             count.push_back(t.count);
+        }
+        small.owner = narrowed<uint16_t>(column(PROVINCE, "owner"));
+        small.market = narrowed<uint16_t>(column(PROVINCE, "market"));
+        small.job = narrowed<uint8_t>(column(POP, "job"));
+        small.strength = narrowed<int8_t>(column(ARMY, "strength"));
+        small.fresh = narrowed<uint8_t>(column(ARMY, "fresh"));
+        if (c.small_home()) {
+            small.pop_home = narrowed<uint16_t>(column(POP, "home"));
+            small.army_home = narrowed<uint16_t>(column(ARMY, "home"));
         }
         const uint32_t cap = g.entities[ARMY].capacity;
         alive.assign(cap, 0);
@@ -206,6 +250,13 @@ struct CpuWorld::Impl {
     }
 
     void step() {
+        if (config.small_home()) step(small.pop_home.data(), small.army_home.data());
+        else step(f(POP, "home"), f(ARMY, "home"));
+    }
+
+    // Home is a uint16_t (ref16) or an int32_t (32-bit ref) for pops and armies.
+    template <class Home>
+    void step(const Home* home, Home* army_home) {
         host();
         const uint32_t t = static_cast<uint32_t>(tick);
         const uint32_t empires = count[EMPIRE], markets = count[MARKET], provinces = count[PROVINCE], pops = count[POP];
@@ -213,14 +264,17 @@ struct CpuWorld::Impl {
         int32_t *treasury = f(EMPIRE, "treasury"), *income = f(EMPIRE, "income"), *upkeep = f(EMPIRE, "upkeep"),
                 *tax_rate = f(EMPIRE, "tax_rate"), *stability = f(EMPIRE, "stability");
         int32_t *price = f(MARKET, "price"), *supply = f(MARKET, "supply"), *demand = f(MARKET, "demand");
-        int32_t *owner = f(PROVINCE, "owner"), *market = f(PROVINCE, "market"), *first_pop = f(PROVINCE, "first_pop"),
+        const uint16_t *owner = small.owner.data(), *market = small.market.data();
+        int32_t *first_pop = f(PROVINCE, "first_pop"),
                 *pop_rows = f(PROVINCE, "pop_rows"), *population = f(PROVINCE, "population"),
                 *pwealth = f(PROVINCE, "wealth"), *psatisfaction = f(PROVINCE, "satisfaction"),
                 *unrest = f(PROVINCE, "unrest"), *grievance = f(PROVINCE, "grievance"), *garrison = f(PROVINCE, "garrison"), *raise = f(PROVINCE, "raise");
-        int32_t *home = f(POP, "home"), *size = f(POP, "size"), *job = f(POP, "job"), *skill = f(POP, "skill"),
+        uint8_t* job = small.job.data();
+        int32_t *size = f(POP, "size"), *skill = f(POP, "skill"),
                 *wealth = f(POP, "wealth"), *satisfaction = f(POP, "satisfaction"), *paid = f(POP, "paid"),
                 *made = f(POP, "made");
-        int32_t *army_home = f(ARMY, "home"), *strength = f(ARMY, "strength"), *fresh = f(ARMY, "fresh");
+        int8_t* strength = small.strength.data();
+        uint8_t* fresh = small.fresh.data();
 
         const uint32_t empire_cap = game.entities[EMPIRE].capacity;
         const int output_key = game.modifier_key_index("output"), growth_key = game.modifier_key_index("pop_growth"),
@@ -279,16 +333,18 @@ struct CpuWorld::Impl {
             for (uint32_t a = b; a < e; ++a) {
                 if (!alive[a]) continue;
                 const uint32_t p = uint32_t(army_home[a]);
+                int32_t power = strength[a];
                 if (fresh[a] != 0) {
                     fresh[a] = 0;
-                    strength[a] = 20 + fx::min(population[p] / 1000, 80);
+                    power = 20 + fx::min(population[p] / 1000, 80);
                 }
-                strength[a] -= 1 + int32_t(rng::roll(a, t, 4) & 3u);
-                if (strength[a] <= 0) {
+                power -= 1 + int32_t(rng::roll(a, t, 4) & 3u);
+                strength[a] = static_cast<int8_t>(power);  // from -3 to 99: fits
+                if (power <= 0) {
                     alive[a] = 0;
                 } else {
                     atomic_add(garrison[p], 1);
-                    atomic_add(upkeep[owner[p]], strength[a] * army_upkeep);
+                    atomic_add(upkeep[owner[p]], power * army_upkeep);
                 }
             }
         });
@@ -354,7 +410,7 @@ struct CpuWorld::Impl {
                 if (satisfaction[i] < sat_neutral && rng::below(rng::roll(i, t, 1), job_change_chance)) {
                     const uint32_t m = uint32_t(market[p]) * GOODS, now = uint32_t(job[i]);
                     const uint32_t other = (now + 1u + rng::roll(i, t, 2) % (GOODS - 1u)) % GOODS;
-                    if (price[m + other] > price[m + now]) job[i] = int32_t(other);
+                    if (price[m + other] > price[m + now]) job[i] = static_cast<uint8_t>(other);
                 }
             }
         });
@@ -391,7 +447,8 @@ struct CpuWorld::Impl {
     // The end of the tick: each province, in row order, gets the armies it asked for, each
     // the lowest row that is not alive now and was not alive when the last tick ended
     // (a destroyed row rests for a tick). Requests that do not fit wait.
-    void spawn(int32_t* raise, int32_t* army_home) {
+    template <class Home>
+    void spawn(int32_t* raise, Home* army_home) {
         const uint32_t cap = game.entities[ARMY].capacity;
         free_rows.clear();
         for (uint32_t a = 0; a < cap; ++a) {
@@ -407,7 +464,9 @@ struct CpuWorld::Impl {
                 ++generation[a];
                 count[ARMY] = std::max(count[ARMY], a + 1);
                 for (size_t fi = 0; fi < fields.size(); ++fi) columns[ARMY][fi][a] = int32_t(fields[fi].default_raw);
-                army_home[a] = int32_t(p);
+                small.strength[a] = static_cast<int8_t>(column(ARMY, "strength")[a]);
+                small.fresh[a] = static_cast<uint8_t>(column(ARMY, "fresh")[a]);
+                army_home[a] = static_cast<Home>(p);
             }
     }
     std::vector<uint32_t> free_rows;
@@ -425,10 +484,9 @@ StateHashes CpuWorld::state_hashes() const {
     StateHashes s;
     for (uint32_t e = 0; e < m.game.entities.size(); ++e) {
         const EntityDef& def = m.game.entities[e];
-        for (size_t fi = 0; fi < def.fields.size(); ++fi) {
-            const FieldDef& fd = def.fields[fi];
-            s.fields.emplace_back(def.name + "." + fd.name,
-                                  hash_words(m.columns[e][fi].data(), size_t(m.count[e]) * fd.size * fd.words()));
+        for (const FieldDef& fd : def.fields) {
+            const std::vector<int32_t> w = m.words(e, fd, m.count[e]);
+            s.fields.emplace_back(def.name + "." + fd.name, hash_words(w.data(), w.size()));
         }
         if (def.dynamic) {
             std::vector<int32_t> alive(m.count[e]), generation(m.count[e]);

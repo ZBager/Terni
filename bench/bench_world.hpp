@@ -19,7 +19,7 @@ namespace terni::bench {
 
 // Changes whenever the world, its rules or the host's events change: results are
 // comparable only within one version (and one size).
-constexpr uint32_t BENCH_VERSION = 1;
+constexpr uint32_t BENCH_VERSION = 2;
 
 constexpr uint32_t GOODS = 8;
 
@@ -39,9 +39,12 @@ struct BenchConfig {
     uint32_t markets = 0;
     uint32_t seed = 1;
     uint32_t ticks = 100, warmup = 20;  // terni_bench's defaults for this size
+    bool wide_home = false;  // pop.home and army.home as 32-bit refs even where a ref16 reaches (for tests)
 
     uint64_t pops() const { return uint64_t(provinces) * pops_per_province; }
     uint32_t army_capacity() const { return provinces / 4 > 16 ? provinces / 4 : 16; }
+    // A ref16 reaches 65,535 rows: worlds with more provinces keep 32-bit refs to them.
+    bool small_home() const { return !wide_home && provinces <= 65535; }
     std::string check() const;  // "" if the sizes can be built, else why not
 };
 
