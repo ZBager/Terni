@@ -61,13 +61,13 @@ The sizes (`medium` is the baseline: the size results are quoted and compared at
 
 | Size | Provinces | Pops | Empires | Markets | Fields | Ticks (warm-up + measured) |
 | --- | ---: | ---: | ---: | ---: | ---: | --- |
-| `tiny` | 64 | 1,024 | 4 | 8 | 0.04 MiB | 20 + 100 |
-| `small` | 1,000 | 50,000 | 20 | 50 | 1.6 MiB | 20 + 100 |
-| `medium` | 10,000 | 1,000,000 | 100 | 500 | 31 MiB | 20 + 100 |
-| `large` | 30,000 | 6,000,000 | 300 | 1,500 | 185 MiB | 20 + 100 |
-| `huge` | 50,000 | 10,000,000 | 500 | 2,500 | 308 MiB | 10 + 50 |
-| `giant` | 100,000 | 50,000,000 | 1,000 | 5,000 | 1.5 GiB | 5 + 30 |
-| `colossal` | 100,000 | 100,000,000 | 1,000 | 5,000 | 3.0 GiB | 5 + 30 |
+| `tiny` | 64 | 1,024 | 4 | 8 | 0.03 MiB | 20 + 100 |
+| `small` | 1,000 | 50,000 | 20 | 50 | 1.3 MiB | 20 + 100 |
+| `medium` | 10,000 | 1,000,000 | 100 | 500 | 26 MiB | 20 + 100 |
+| `large` | 30,000 | 6,000,000 | 300 | 1,500 | 156 MiB | 20 + 100 |
+| `huge` | 50,000 | 10,000,000 | 500 | 2,500 | 260 MiB | 10 + 50 |
+| `giant` | 100,000 | 50,000,000 | 1,000 | 5,000 | 1.4 GiB | 5 + 30 |
+| `colossal` | 100,000 | 100,000,000 | 1,000 | 5,000 | 2.7 GiB | 5 + 30 |
 
 `huge`, `giant` and `colossal` are there to find the limits of a machine:
 
@@ -88,14 +88,18 @@ Each tick runs eight stages, using what real games use:
 - `rng_roll`;
 - 64-bit treasuries;
 - a monthly stage;
-- dynamic entities, with Terni's built-in stages handing out new rows.
+- dynamic entities, with Terni's built-in stages handing out new rows;
+- [small fields](concepts.md#small-fields) where the values fit: a pop's job (`count8`),
+  refs to empires and markets (`ref16`), an army's strength (`int8`). A pop's and an army's
+  province is a `ref16` up to `huge`; `giant` and `colossal` have more provinces than a
+  `ref16` reaches, so there it is a 32-bit `ref`.
 
 Before every tick, the host adds a few modifiers for events (harvests, famines,
 reforms). With every tick, every pop comes back to system memory, as a host that keeps
 a copy of the whole world would want; `--readback ui` brings back only two fields, as a
 game's map and interface would read.
 
-The world has a version, printed as `terni_bench 1`. When the world, its rules or the
+The world has a version, printed as `terni_bench 2`. When the world, its rules or the
 host's events change, the version goes up. Compare results only between runs with the
 same version and size.
 
@@ -104,7 +108,8 @@ same version and size.
 `bench/cpu_reference.cpp` runs the same eight stages in plain C++. It is written the way
 a careful CPU engine would be:
 
-- flat arrays in the same layout as Terni's, with no allocation per entity;
+- flat arrays in the same layout as Terni's, with no allocation per entity, and the
+  small fields in 8 and 16-bit arrays;
 - the same fixed-point and random functions (`terni::fx`, `terni::rng`);
 - a pool of threads created once, with each stage's rows split statically between them;
 - the large sums (pops' goods to markets, provinces' taxes to empires) kept per thread

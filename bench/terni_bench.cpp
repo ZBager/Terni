@@ -327,16 +327,17 @@ int main(int argc, char** argv) {
         std::printf("error: %s\n", e.what());
         return 1;
     }
+    // as the device holds them: small fields packed (devices without 8 and 16-bit storage widen them)
     uint64_t state_bytes = 0;
-    for (const auto& t : game->tables)
-        for (const auto& c : t.columns) state_bytes += c.size() * 4;
+    for (const auto& e : game->entities)
+        for (const auto& f : e.fields) state_bytes += (uint64_t(e.capacity) * f.row_bytes() + 3) / 4 * 4;
     std::printf("built the world in %.0f ms (%.0f MiB of fields); compiled %u rules in %.0f ms\n\n", build_ms,
                 double(state_bytes) / (1024.0 * 1024.0), compiled.compiled, compiled.ms);
     // read back every tick: the fields asked for, and the alive bits Terni brings back itself
     uint64_t readback_bytes = uint64_t(config.provinces) * 4 + uint64_t(config.empires) * 8 +
                               uint64_t(config.army_capacity() + 31) / 32 * 4;
     if (readback == "pops")
-        for (const auto& f : game->entities[POP].fields) readback_bytes += config.pops() * f.size * f.words() * 4;
+        for (const auto& f : game->entities[POP].fields) readback_bytes += config.pops() * f.row_bytes();  // packed
     char amount[32];
     if (readback_bytes >= 1024 * 1024) std::snprintf(amount, sizeof amount, "%.1f MiB", double(readback_bytes) / 1048576.0);
     else std::snprintf(amount, sizeof amount, "%.1f KiB", double(readback_bytes) / 1024.0);
