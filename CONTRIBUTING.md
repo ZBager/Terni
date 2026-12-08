@@ -56,8 +56,7 @@ in string literals and generated text.
    and tests the packages, and makes a draft release with them, `SHA256SUMS` and the
    changelog section as notes.
 5. Check the draft (download a package, run `bin/terni_run` on `examples/mini_galaxy`
-   from the source tree) and publish it. After the first release, also show the
-   "GitHub releases" button in `site/index.html`, which is commented out until then.
+   from the source tree) and publish it.
 
 ## Licence
 

@@ -1,9 +1,9 @@
 # Roadmap
 
-Terni is pre-1.0. What larger games needed first is done, and so are a reproducible
-benchmark and what games need before they ship.
-What remains is ongoing work, integrations for game engines, the rest of smaller fields, and
-the preparation of stable public releases. The order is a priority, not a promise.
+Terni is pre-1.0; its first release, 0.1.0, came out on 8 December 2026. What larger games
+needed first is done, and so are a reproducible benchmark, what games need before they ship,
+and smaller fields. What remains is ongoing work, integrations for game engines, and the way
+to a stable 1.0. The order is a priority, not a promise.
 
 ## Ongoing
 
@@ -161,7 +161,7 @@ without 8 and 16-bit storage.
    on what counts as a breaking change, the supported platforms
    ([Releases and compatibility](releases.md)), a version header, and a workflow that
    builds, tests and packages the libraries and tools for Linux, MSVC and MinGW for each
-   tag. Still to come: the first tagged release, 0.1.0.
+   tag. The first, 0.1.0, was released on 8 December 2026.
 2. **Mod tooling** (done): mod folders load on top of the game's
    (`load_game({game, mod, ...})`), and `terni_check` is the one command a modder runs
    before publishing: files, errors and warnings with `file:line`, compile errors, order
