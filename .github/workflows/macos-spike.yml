@@ -1,0 +1,89 @@
+# SPDX-License-Identifier: LGPL-2.1-only WITH AdditionRef-Terni-linking-exception
+# Copyright (C) 2026 Rafał Zając
+#
+# A spike, not CI: can GitHub's macOS runners (Apple Silicon virtual machines) run Terni?
+# It reports what the runner offers (GPU, Vulkan drivers in the Vulkan SDK: KosmicKrisp,
+# MoltenVK), whether Terni builds, and the test suite and mini_galaxy's state hash under
+# each driver found. Steps that may fail do not stop the job, so one run answers as much
+# as it can.
+name: macOS spike
+
+on:
+  push:
+    branches: [macos-spike]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  MINI_GALAXY_HASH: ad93f051a2965dfb  # as in ci.yml: the state after 200 ticks everywhere else
+
+jobs:
+  macos:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26, macos-15]  # Apple Silicon; KosmicKrisp needs macOS 26 (Metal 4)
+    runs-on: ${{ matrix.os }}
+    name: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: The machine
+        run: |
+          sw_vers
+          uname -m
+          sysctl -n machdep.cpu.brand_string
+          system_profiler SPDisplaysDataType || true
+      - name: Install the Vulkan SDK
+        uses: jakoch/install-vulkan-sdk-action@v1
+        with:
+          cache: true
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+      - name: The Vulkan SDK and its drivers
+        run: |
+          echo "VULKAN_SDK=$VULKAN_SDK"
+          ls "$VULKAN_SDK" "$VULKAN_SDK/lib" | head -60
+          find "$VULKAN_SDK" "$HOME/vulkan-sdk" /usr/local/share/vulkan -name '*.json' -path '*icd.d*' 2>/dev/null | sort -u | tee "$RUNNER_TEMP/icds.txt"
+          for icd in $(cat "$RUNNER_TEMP/icds.txt"); do echo "== $icd"; cat "$icd"; done
+      - name: vulkaninfo, default and with each driver
+        continue-on-error: true
+        run: |
+          VI="$VULKAN_SDK/bin/vulkaninfo"; [ -x "$VI" ] || VI=vulkaninfo
+          echo "=== default"; "$VI" --summary || true
+          for icd in $(cat "$RUNNER_TEMP/icds.txt"); do
+            echo "=== VK_DRIVER_FILES=$icd"; VK_DRIVER_FILES="$icd" "$VI" --summary || true
+          done
+      - run: brew install ninja
+      - name: Configure
+        id: configure
+        continue-on-error: true
+        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+      - name: Build
+        id: build
+        if: steps.configure.outcome == 'success'
+        continue-on-error: true
+        run: cmake --build build -k 0
+      - name: Tests and mini_galaxy with each driver
+        if: steps.build.outcome == 'success'
+        continue-on-error: true
+        run: |
+          status=0
+          for icd in $(cat "$RUNNER_TEMP/icds.txt"); do
+            echo "::group::$icd"
+            VK_DRIVER_FILES="$icd" ./build/terni_bench --list 2>&1 || true
+            VK_DRIVER_FILES="$icd" ./build/terni_run examples/mini_galaxy --ticks 200 2>&1 | tee run.txt || true
+            grep -q "hash $MINI_GALAXY_HASH" run.txt && echo "mini_galaxy: same state as everywhere else" || { echo "mini_galaxy: DIFFERENT or no device"; status=1; }
+            VK_DRIVER_FILES="$icd" ctest --test-dir build --output-on-failure --timeout 900 || status=1
+            echo "::endgroup::"
+          done
+          exit $status
+      - name: The benchmark world, tiny and medium
+        if: steps.build.outcome == 'success'
+        continue-on-error: true
+        run: |
+          for icd in $(cat "$RUNNER_TEMP/icds.txt"); do
+            echo "=== $icd"
+            VK_DRIVER_FILES="$icd" ./build/terni_bench --size tiny --threads 1,4 --stages || true
+            VK_DRIVER_FILES="$icd" ./build/terni_bench --size medium --threads 1,4 || true
+          done
