@@ -1,56 +1,56 @@
 machine,kind,device,size,readback,total_ms,compute_ms
-RTX 4050 laptop,discrete,NVIDIA GeForce RTX 4050 Laptop GPU,tiny,pops,0.0649,0.0275
-RTX 4050 laptop,integrated,AMD Radeon 760M Graphics (RADV PHOENIX),tiny,pops,0.1847,0.1011
-RTX 4050 laptop,lavapipe,"llvmpipe (LLVM 23.1.5, 256 bits)",tiny,pops,0.8654,0.7955
-RTX 4050 laptop,cpu_1,"CPU reference, 1 thread",tiny,pops,0.0291,0.0291
-RTX 4050 laptop,cpu_all,"CPU reference, 12 threads",tiny,pops,0.0297,0.0297
-RTX 4050 laptop,discrete,NVIDIA GeForce RTX 4050 Laptop GPU,tiny,ui,0.0627,0.0274
-RTX 4050 laptop,integrated,AMD Radeon 760M Graphics (RADV PHOENIX),tiny,ui,0.1959,0.0999
-RTX 4050 laptop,lavapipe,"llvmpipe (LLVM 23.1.5, 256 bits)",tiny,ui,0.8606,0.7944
-RTX 4050 laptop,discrete,NVIDIA GeForce RTX 4050 Laptop GPU,small,pops,0.2349,0.0581
-RTX 4050 laptop,integrated,AMD Radeon 760M Graphics (RADV PHOENIX),small,pops,0.4631,0.3435
-RTX 4050 laptop,lavapipe,"llvmpipe (LLVM 23.1.5, 256 bits)",small,pops,3.8462,3.739
-RTX 4050 laptop,cpu_1,"CPU reference, 1 thread",small,pops,1.5018,1.5018
-RTX 4050 laptop,cpu_all,"CPU reference, 12 threads",small,pops,0.2384,0.2384
-RTX 4050 laptop,discrete,NVIDIA GeForce RTX 4050 Laptop GPU,small,ui,0.0987,0.0581
-RTX 4050 laptop,integrated,AMD Radeon 760M Graphics (RADV PHOENIX),small,ui,0.4407,0.346
-RTX 4050 laptop,lavapipe,"llvmpipe (LLVM 23.1.5, 256 bits)",small,ui,3.8088,3.7294
-RTX 4050 laptop,discrete,NVIDIA GeForce RTX 4050 Laptop GPU,medium,pops,3.8329,0.4995
-RTX 4050 laptop,integrated,AMD Radeon 760M Graphics (RADV PHOENIX),medium,pops,2.6759,1.6631
-RTX 4050 laptop,lavapipe,"llvmpipe (LLVM 23.1.5, 256 bits)",medium,pops,38.0482,36.0289
-RTX 4050 laptop,cpu_1,"CPU reference, 1 thread",medium,pops,29.7299,29.7299
-RTX 4050 laptop,cpu_all,"CPU reference, 12 threads",medium,pops,4.5213,4.5213
-RTX 4050 laptop,discrete,NVIDIA GeForce RTX 4050 Laptop GPU,medium,ui,0.6503,0.5833
-RTX 4050 laptop,integrated,AMD Radeon 760M Graphics (RADV PHOENIX),medium,ui,1.8144,1.7038
-RTX 4050 laptop,lavapipe,"llvmpipe (LLVM 23.1.5, 256 bits)",medium,ui,36.1333,36.0129
-RTX 4050 laptop,discrete,NVIDIA GeForce RTX 4050 Laptop GPU,large,pops,19.8814,3.3351
-RTX 4050 laptop,integrated,AMD Radeon 760M Graphics (RADV PHOENIX),large,pops,14.197,8.4948
-RTX 4050 laptop,lavapipe,"llvmpipe (LLVM 23.1.5, 256 bits)",large,pops,143.3258,129.8506
-RTX 4050 laptop,cpu_1,"CPU reference, 1 thread",large,pops,182.1398,182.1398
-RTX 4050 laptop,cpu_all,"CPU reference, 12 threads",large,pops,27.4405,27.4405
-RTX 4050 laptop,discrete,NVIDIA GeForce RTX 4050 Laptop GPU,large,ui,4.1861,3.3748
-RTX 4050 laptop,integrated,AMD Radeon 760M Graphics (RADV PHOENIX),large,ui,9.1113,8.4112
-RTX 4050 laptop,lavapipe,"llvmpipe (LLVM 23.1.5, 256 bits)",large,ui,129.4483,129.2636
-RTX 4050 laptop,discrete,NVIDIA GeForce RTX 4050 Laptop GPU,huge,pops,30.779,5.6465
-RTX 4050 laptop,integrated,AMD Radeon 760M Graphics (RADV PHOENIX),huge,pops,23.3537,14.1886
-RTX 4050 laptop,lavapipe,"llvmpipe (LLVM 23.1.5, 256 bits)",huge,pops,236.1973,212.2821
-RTX 4050 laptop,cpu_1,"CPU reference, 1 thread",huge,pops,310.7877,310.7877
-RTX 4050 laptop,cpu_all,"CPU reference, 12 threads",huge,pops,47.3643,47.3643
-RTX 4050 laptop,discrete,NVIDIA GeForce RTX 4050 Laptop GPU,huge,ui,6.717,5.6983
-RTX 4050 laptop,integrated,AMD Radeon 760M Graphics (RADV PHOENIX),huge,ui,14.8315,14.0588
-RTX 4050 laptop,lavapipe,"llvmpipe (LLVM 23.1.5, 256 bits)",huge,ui,211.9987,211.7945
-RTX 4050 laptop,discrete,NVIDIA GeForce RTX 4050 Laptop GPU,giant,pops,149.6354,26.3468
-RTX 4050 laptop,integrated,AMD Radeon 760M Graphics (RADV PHOENIX),giant,pops,107.1844,64.1922
-RTX 4050 laptop,cpu_1,"CPU reference, 1 thread",giant,pops,1498.2599,1498.2599
-RTX 4050 laptop,cpu_all,"CPU reference, 12 threads",giant,pops,221.4756,221.4756
-RTX 4050 laptop,discrete,NVIDIA GeForce RTX 4050 Laptop GPU,giant,ui,27.5363,26.3826
-RTX 4050 laptop,integrated,AMD Radeon 760M Graphics (RADV PHOENIX),giant,ui,64.7369,63.9596
-RTX 4050 laptop,discrete,NVIDIA GeForce RTX 4050 Laptop GPU,colossal,pops,297.3639,52.3845
-RTX 4050 laptop,integrated,AMD Radeon 760M Graphics (RADV PHOENIX),colossal,pops,211.9031,126.7009
-RTX 4050 laptop,cpu_1,"CPU reference, 1 thread",colossal,pops,2999.5266,2999.5266
-RTX 4050 laptop,cpu_all,"CPU reference, 12 threads",colossal,pops,445.9728,445.9728
-RTX 4050 laptop,discrete,NVIDIA GeForce RTX 4050 Laptop GPU,colossal,ui,53.1724,52.4302
-RTX 4050 laptop,integrated,AMD Radeon 760M Graphics (RADV PHOENIX),colossal,ui,127.3245,126.5358
+RTX 4050 laptop,integrated,AMD Radeon 760M Graphics (RADV PHOENIX),tiny,pops,0.189,0.1007
+RTX 4050 laptop,discrete,NVIDIA GeForce RTX 4050 Laptop GPU,tiny,pops,0.0646,0.0276
+RTX 4050 laptop,lavapipe,"llvmpipe (LLVM 23.1.5, 256 bits)",tiny,pops,0.8531,0.7878
+RTX 4050 laptop,cpu_1,"CPU reference, 1 thread",tiny,pops,0.0295,0.0295
+RTX 4050 laptop,cpu_all,"CPU reference, 12 threads",tiny,pops,0.0298,0.0298
+RTX 4050 laptop,integrated,AMD Radeon 760M Graphics (RADV PHOENIX),tiny,ui,0.181,0.1017
+RTX 4050 laptop,discrete,NVIDIA GeForce RTX 4050 Laptop GPU,tiny,ui,0.0623,0.0278
+RTX 4050 laptop,lavapipe,"llvmpipe (LLVM 23.1.5, 256 bits)",tiny,ui,0.9223,0.855
+RTX 4050 laptop,integrated,AMD Radeon 760M Graphics (RADV PHOENIX),small,pops,0.4577,0.3444
+RTX 4050 laptop,discrete,NVIDIA GeForce RTX 4050 Laptop GPU,small,pops,0.2042,0.0587
+RTX 4050 laptop,lavapipe,"llvmpipe (LLVM 23.1.5, 256 bits)",small,pops,3.8907,3.7816
+RTX 4050 laptop,cpu_1,"CPU reference, 1 thread",small,pops,1.5513,1.5513
+RTX 4050 laptop,cpu_all,"CPU reference, 12 threads",small,pops,0.2342,0.2342
+RTX 4050 laptop,integrated,AMD Radeon 760M Graphics (RADV PHOENIX),small,ui,0.4249,0.3469
+RTX 4050 laptop,discrete,NVIDIA GeForce RTX 4050 Laptop GPU,small,ui,0.0951,0.0585
+RTX 4050 laptop,lavapipe,"llvmpipe (LLVM 23.1.5, 256 bits)",small,ui,3.9005,3.8263
+RTX 4050 laptop,integrated,AMD Radeon 760M Graphics (RADV PHOENIX),medium,pops,2.380,1.529
+RTX 4050 laptop,discrete,NVIDIA GeForce RTX 4050 Laptop GPU,medium,pops,3.500,0.498
+RTX 4050 laptop,lavapipe,"llvmpipe (LLVM 23.1.5, 256 bits)",medium,pops,37.8689,35.5016
+RTX 4050 laptop,cpu_1,"CPU reference, 1 thread",medium,pops,29.5189,29.5189
+RTX 4050 laptop,cpu_all,"CPU reference, 12 threads",medium,pops,4.6098,4.6098
+RTX 4050 laptop,integrated,AMD Radeon 760M Graphics (RADV PHOENIX),medium,ui,1.6707,1.5734
+RTX 4050 laptop,discrete,NVIDIA GeForce RTX 4050 Laptop GPU,medium,ui,0.5606,0.5056
+RTX 4050 laptop,lavapipe,"llvmpipe (LLVM 23.1.5, 256 bits)",medium,ui,36.6391,36.5153
+RTX 4050 laptop,integrated,AMD Radeon 760M Graphics (RADV PHOENIX),large,pops,12.517,7.7372
+RTX 4050 laptop,discrete,NVIDIA GeForce RTX 4050 Laptop GPU,large,pops,16.4985,2.8877
+RTX 4050 laptop,lavapipe,"llvmpipe (LLVM 23.1.5, 256 bits)",large,pops,139.7926,126.6373
+RTX 4050 laptop,cpu_1,"CPU reference, 1 thread",large,pops,176.5284,176.5284
+RTX 4050 laptop,cpu_all,"CPU reference, 12 threads",large,pops,27.2723,27.2723
+RTX 4050 laptop,integrated,AMD Radeon 760M Graphics (RADV PHOENIX),large,ui,8.2158,7.752
+RTX 4050 laptop,discrete,NVIDIA GeForce RTX 4050 Laptop GPU,large,ui,3.7897,2.9314
+RTX 4050 laptop,lavapipe,"llvmpipe (LLVM 23.1.5, 256 bits)",large,ui,127.4073,127.2268
+RTX 4050 laptop,integrated,AMD Radeon 760M Graphics (RADV PHOENIX),huge,pops,20.8272,13.1757
+RTX 4050 laptop,discrete,NVIDIA GeForce RTX 4050 Laptop GPU,huge,pops,25.6892,4.8449
+RTX 4050 laptop,lavapipe,"llvmpipe (LLVM 23.1.5, 256 bits)",huge,pops,229.1424,207.0115
+RTX 4050 laptop,cpu_1,"CPU reference, 1 thread",huge,pops,297.0784,297.0784
+RTX 4050 laptop,cpu_all,"CPU reference, 12 threads",huge,pops,46.2721,46.2721
+RTX 4050 laptop,integrated,AMD Radeon 760M Graphics (RADV PHOENIX),huge,ui,13.6843,13.1454
+RTX 4050 laptop,discrete,NVIDIA GeForce RTX 4050 Laptop GPU,huge,ui,6.0358,4.8937
+RTX 4050 laptop,lavapipe,"llvmpipe (LLVM 23.1.5, 256 bits)",huge,ui,209.6549,209.4533
+RTX 4050 laptop,integrated,AMD Radeon 760M Graphics (RADV PHOENIX),giant,pops,100.3297,61.4104
+RTX 4050 laptop,discrete,NVIDIA GeForce RTX 4050 Laptop GPU,giant,pops,136.0951,24.4958
+RTX 4050 laptop,cpu_1,"CPU reference, 1 thread",giant,pops,1447.4051,1447.4051
+RTX 4050 laptop,cpu_all,"CPU reference, 12 threads",giant,pops,219.5424,219.5424
+RTX 4050 laptop,integrated,AMD Radeon 760M Graphics (RADV PHOENIX),giant,ui,61.8115,61.2515
+RTX 4050 laptop,discrete,NVIDIA GeForce RTX 4050 Laptop GPU,giant,ui,25.5548,24.5452
+RTX 4050 laptop,integrated,AMD Radeon 760M Graphics (RADV PHOENIX),colossal,pops,198.1577,120.9256
+RTX 4050 laptop,discrete,NVIDIA GeForce RTX 4050 Laptop GPU,colossal,pops,271.0299,48.9441
+RTX 4050 laptop,cpu_1,"CPU reference, 1 thread",colossal,pops,2930.4553,2930.4553
+RTX 4050 laptop,cpu_all,"CPU reference, 12 threads",colossal,pops,441.3757,441.3757
+RTX 4050 laptop,integrated,AMD Radeon 760M Graphics (RADV PHOENIX),colossal,ui,121.722,121.0249
+RTX 4050 laptop,discrete,NVIDIA GeForce RTX 4050 Laptop GPU,colossal,ui,50.0453,48.9952
 RTX 3070 laptop,discrete,NVIDIA GeForce RTX 3070 Laptop GPU,medium,pops,6.212,0.388
 RTX 3070 laptop,lavapipe,"llvmpipe (LLVM 23.1.4, 256 bits)",medium,pops,54.226,49.594
 RTX 3070 laptop,cpu_1,"CPU reference, 1 thread",medium,pops,37.597,37.597
@@ -58,58 +58,6 @@ RTX 3070 laptop,cpu_all,"CPU reference, 12 threads",medium,pops,8.09,8.09
 RTX 3070 laptop,discrete,NVIDIA GeForce RTX 3070 Laptop GPU,medium,ui,0.571,0.423
 RTX 3070 laptop,lavapipe,"llvmpipe (LLVM 23.1.4, 256 bits)",medium,ui,48.021,47.839
 RTX 3070 laptop,discrete,NVIDIA GeForce RTX 3070 Laptop GPU,colossal,ui,25.381,24.777
-Desktop,discrete,NVIDIA GeForce RTX 4070 Ti,tiny,pops,0.0532,0.0235
-Desktop,integrated,AMD Ryzen 7 7800X3D 8-Core Processor (RADV RAPHAEL_MENDOCINO),tiny,pops,0.1146,0.0468
-Desktop,lavapipe,"llvmpipe (LLVM 23.1.5, 256 bits)",tiny,pops,0.8264,0.7609
-Desktop,cpu_1,"CPU reference, 1 thread",tiny,pops,0.0272,0.0272
-Desktop,cpu_all,"CPU reference, 16 threads",tiny,pops,0.0277,0.0277
-Desktop,discrete,NVIDIA GeForce RTX 4070 Ti,tiny,ui,0.0518,0.0234
-Desktop,integrated,AMD Ryzen 7 7800X3D 8-Core Processor (RADV RAPHAEL_MENDOCINO),tiny,ui,0.1118,0.0466
-Desktop,lavapipe,"llvmpipe (LLVM 23.1.5, 256 bits)",tiny,ui,0.8291,0.7629
-Desktop,discrete,NVIDIA GeForce RTX 4070 Ti,small,pops,0.1336,0.0322
-Desktop,integrated,AMD Ryzen 7 7800X3D 8-Core Processor (RADV RAPHAEL_MENDOCINO),small,pops,0.4298,0.3199
-Desktop,lavapipe,"llvmpipe (LLVM 23.1.5, 256 bits)",small,pops,2.8227,2.7189
-Desktop,cpu_1,"CPU reference, 1 thread",small,pops,1.3997,1.3997
-Desktop,cpu_all,"CPU reference, 16 threads",small,pops,0.229,0.229
-Desktop,discrete,NVIDIA GeForce RTX 4070 Ti,small,ui,0.0619,0.0321
-Desktop,integrated,AMD Ryzen 7 7800X3D 8-Core Processor (RADV RAPHAEL_MENDOCINO),small,ui,0.3908,0.32
-Desktop,lavapipe,"llvmpipe (LLVM 23.1.5, 256 bits)",small,ui,2.783,2.7144
-Desktop,discrete,NVIDIA GeForce RTX 4070 Ti,medium,pops,1.5596,0.1596
-Desktop,integrated,AMD Ryzen 7 7800X3D 8-Core Processor (RADV RAPHAEL_MENDOCINO),medium,pops,4.7994,3.7653
-Desktop,lavapipe,"llvmpipe (LLVM 23.1.5, 256 bits)",medium,pops,24.8758,24.1073
-Desktop,cpu_1,"CPU reference, 1 thread",medium,pops,27.7705,27.7705
-Desktop,cpu_all,"CPU reference, 16 threads",medium,pops,3.0605,3.0605
-Desktop,discrete,NVIDIA GeForce RTX 4070 Ti,medium,ui,0.1788,0.1376
-Desktop,integrated,AMD Ryzen 7 7800X3D 8-Core Processor (RADV RAPHAEL_MENDOCINO),medium,ui,3.8596,3.7574
-Desktop,lavapipe,"llvmpipe (LLVM 23.1.5, 256 bits)",medium,ui,24.6379,24.5659
-Desktop,discrete,NVIDIA GeForce RTX 4070 Ti,large,pops,9.3634,1.2661
-Desktop,integrated,AMD Ryzen 7 7800X3D 8-Core Processor (RADV RAPHAEL_MENDOCINO),large,pops,23.7266,17.3352
-Desktop,lavapipe,"llvmpipe (LLVM 23.1.5, 256 bits)",large,pops,91.9092,83.8922
-Desktop,cpu_1,"CPU reference, 1 thread",large,pops,166.784,166.784
-Desktop,cpu_all,"CPU reference, 16 threads",large,pops,17.6853,17.6853
-Desktop,discrete,NVIDIA GeForce RTX 4070 Ti,large,ui,1.379,1.3024
-Desktop,integrated,AMD Ryzen 7 7800X3D 8-Core Processor (RADV RAPHAEL_MENDOCINO),large,ui,17.6534,17.3373
-Desktop,lavapipe,"llvmpipe (LLVM 23.1.5, 256 bits)",large,ui,84.3034,84.1608
-Desktop,discrete,NVIDIA GeForce RTX 4070 Ti,huge,pops,14.5307,2.1363
-Desktop,integrated,AMD Ryzen 7 7800X3D 8-Core Processor (RADV RAPHAEL_MENDOCINO),huge,pops,38.4388,28.8887
-Desktop,lavapipe,"llvmpipe (LLVM 23.1.5, 256 bits)",huge,pops,149.8455,136.0983
-Desktop,cpu_1,"CPU reference, 1 thread",huge,pops,288.2042,288.2042
-Desktop,cpu_all,"CPU reference, 16 threads",huge,pops,31.1113,31.1113
-Desktop,discrete,NVIDIA GeForce RTX 4070 Ti,huge,ui,2.3315,2.1995
-Desktop,integrated,AMD Ryzen 7 7800X3D 8-Core Processor (RADV RAPHAEL_MENDOCINO),huge,ui,29.3384,28.8718
-Desktop,lavapipe,"llvmpipe (LLVM 23.1.5, 256 bits)",huge,ui,137.4976,137.2814
-Desktop,discrete,NVIDIA GeForce RTX 4070 Ti,giant,pops,71.4535,10.4189
-Desktop,integrated,AMD Ryzen 7 7800X3D 8-Core Processor (RADV RAPHAEL_MENDOCINO),giant,pops,190.1754,145.2666
-Desktop,cpu_1,"CPU reference, 1 thread",giant,pops,1401.9748,1401.9748
-Desktop,cpu_all,"CPU reference, 16 threads",giant,pops,151.0357,151.0357
-Desktop,discrete,NVIDIA GeForce RTX 4070 Ti,giant,ui,10.7534,10.4729
-Desktop,integrated,AMD Ryzen 7 7800X3D 8-Core Processor (RADV RAPHAEL_MENDOCINO),giant,ui,145.9996,145.3513
-Desktop,discrete,NVIDIA GeForce RTX 4070 Ti,colossal,pops,142.5059,20.6711
-Desktop,integrated,AMD Ryzen 7 7800X3D 8-Core Processor (RADV RAPHAEL_MENDOCINO),colossal,pops,375.4425,286.5586
-Desktop,cpu_1,"CPU reference, 1 thread",colossal,pops,2810.5095,2810.5095
-Desktop,cpu_all,"CPU reference, 16 threads",colossal,pops,302.3168,302.3168
-Desktop,discrete,NVIDIA GeForce RTX 4070 Ti,colossal,ui,20.9651,20.6574
-Desktop,integrated,AMD Ryzen 7 7800X3D 8-Core Processor (RADV RAPHAEL_MENDOCINO),colossal,ui,287.7225,286.8132
 Intel laptop,integrated,Intel(R) HD Graphics 620 (KBL GT2),medium,pops,22.143,17.243
 Intel laptop,lavapipe,"llvmpipe (LLVM 23.1.4, 256 bits)",medium,pops,222.898,219.667
 Intel laptop,cpu_1,"CPU reference, 1 thread",medium,pops,57.474,57.474
@@ -152,3 +100,55 @@ Steam Deck,integrated,AMD Custom GPU 0405 (RADV VANGOGH),colossal,ui,160.624,160
 "Desktop, Windows",integrated,AMD Radeon(TM) Graphics,colossal,pops,414.0592,275.3031
 "Desktop, Windows",cpu_1,"CPU reference, 1 thread",colossal,pops,3357.0534,3357.0534
 "Desktop, Windows",cpu_all,"CPU reference, 16 threads",colossal,pops,455.1993,455.1993
+Desktop,discrete,NVIDIA GeForce RTX 4070 Ti,colossal,pops,129.4382,19.0308
+Desktop,integrated,AMD Ryzen 7 7800X3D 8-Core Processor (RADV RAPHAEL_MENDOCINO),colossal,pops,379.5987,295.6739
+Desktop,cpu_1,"CPU reference, 1 thread",colossal,pops,2744.0404,2744.0404
+Desktop,cpu_all,"CPU reference, 16 threads",colossal,pops,308.8753,308.8753
+Desktop,discrete,NVIDIA GeForce RTX 4070 Ti,colossal,ui,19.4413,19.0459
+Desktop,integrated,AMD Ryzen 7 7800X3D 8-Core Processor (RADV RAPHAEL_MENDOCINO),colossal,ui,291.1862,290.1572
+Desktop,discrete,NVIDIA GeForce RTX 4070 Ti,giant,pops,64.8769,9.5645
+Desktop,integrated,AMD Ryzen 7 7800X3D 8-Core Processor (RADV RAPHAEL_MENDOCINO),giant,pops,187.1777,146.1821
+Desktop,cpu_1,"CPU reference, 1 thread",giant,pops,1370.5195,1370.5195
+Desktop,cpu_all,"CPU reference, 16 threads",giant,pops,152.8308,152.8308
+Desktop,discrete,NVIDIA GeForce RTX 4070 Ti,giant,ui,9.953,9.6667
+Desktop,integrated,AMD Ryzen 7 7800X3D 8-Core Processor (RADV RAPHAEL_MENDOCINO),giant,ui,146.9476,146.286
+Desktop,discrete,NVIDIA GeForce RTX 4070 Ti,huge,pops,12.3573,1.8529
+Desktop,integrated,AMD Ryzen 7 7800X3D 8-Core Processor (RADV RAPHAEL_MENDOCINO),huge,pops,36.771,28.6232
+Desktop,lavapipe,"llvmpipe (LLVM 23.1.5, 256 bits)",huge,pops,147.7643,135.9934
+Desktop,cpu_1,"CPU reference, 1 thread",huge,pops,283.4019,283.4019
+Desktop,cpu_all,"CPU reference, 16 threads",huge,pops,31.1733,31.1733
+Desktop,discrete,NVIDIA GeForce RTX 4070 Ti,huge,ui,2.0445,1.906
+Desktop,integrated,AMD Ryzen 7 7800X3D 8-Core Processor (RADV RAPHAEL_MENDOCINO),huge,ui,29.0942,28.6318
+Desktop,lavapipe,"llvmpipe (LLVM 23.1.5, 256 bits)",huge,ui,137.5144,137.2903
+Desktop,discrete,NVIDIA GeForce RTX 4070 Ti,large,pops,7.9502,1.0919
+Desktop,integrated,AMD Ryzen 7 7800X3D 8-Core Processor (RADV RAPHAEL_MENDOCINO),large,pops,22.4707,17.1376
+Desktop,lavapipe,"llvmpipe (LLVM 23.1.5, 256 bits)",large,pops,91.287,84.5244
+Desktop,cpu_1,"CPU reference, 1 thread",large,pops,166.8548,166.8548
+Desktop,cpu_all,"CPU reference, 16 threads",large,pops,18.2302,18.2302
+Desktop,discrete,NVIDIA GeForce RTX 4070 Ti,large,ui,1.2228,1.1446
+Desktop,integrated,AMD Ryzen 7 7800X3D 8-Core Processor (RADV RAPHAEL_MENDOCINO),large,ui,17.4669,17.1182
+Desktop,lavapipe,"llvmpipe (LLVM 23.1.5, 256 bits)",large,ui,85.8353,85.6931
+Desktop,discrete,NVIDIA GeForce RTX 4070 Ti,medium,pops,1.3328,0.1566
+Desktop,integrated,AMD Ryzen 7 7800X3D 8-Core Processor (RADV RAPHAEL_MENDOCINO),medium,pops,4.5498,3.6795
+Desktop,lavapipe,"llvmpipe (LLVM 23.1.5, 256 bits)",medium,pops,25.1816,24.5424
+Desktop,cpu_1,"CPU reference, 1 thread",medium,pops,27.9744,27.9744
+Desktop,cpu_all,"CPU reference, 16 threads",medium,pops,3.1407,3.1407
+Desktop,discrete,NVIDIA GeForce RTX 4070 Ti,medium,ui,0.1807,0.1391
+Desktop,integrated,AMD Ryzen 7 7800X3D 8-Core Processor (RADV RAPHAEL_MENDOCINO),medium,ui,3.7806,3.6764
+Desktop,lavapipe,"llvmpipe (LLVM 23.1.5, 256 bits)",medium,ui,24.3356,24.2548
+Desktop,discrete,NVIDIA GeForce RTX 4070 Ti,small,pops,0.1252,0.0323
+Desktop,integrated,AMD Ryzen 7 7800X3D 8-Core Processor (RADV RAPHAEL_MENDOCINO),small,pops,0.4179,0.313
+Desktop,lavapipe,"llvmpipe (LLVM 23.1.5, 256 bits)",small,pops,2.9142,2.8202
+Desktop,cpu_1,"CPU reference, 1 thread",small,pops,1.4111,1.4111
+Desktop,cpu_all,"CPU reference, 16 threads",small,pops,0.2349,0.2349
+Desktop,discrete,NVIDIA GeForce RTX 4070 Ti,small,ui,0.0619,0.0322
+Desktop,integrated,AMD Ryzen 7 7800X3D 8-Core Processor (RADV RAPHAEL_MENDOCINO),small,ui,0.3834,0.313
+Desktop,lavapipe,"llvmpipe (LLVM 23.1.5, 256 bits)",small,ui,2.8808,2.8096
+Desktop,discrete,NVIDIA GeForce RTX 4070 Ti,tiny,pops,0.0531,0.0235
+Desktop,integrated,AMD Ryzen 7 7800X3D 8-Core Processor (RADV RAPHAEL_MENDOCINO),tiny,pops,0.116,0.0468
+Desktop,lavapipe,"llvmpipe (LLVM 23.1.5, 256 bits)",tiny,pops,0.8424,0.7748
+Desktop,cpu_1,"CPU reference, 1 thread",tiny,pops,0.027,0.027
+Desktop,cpu_all,"CPU reference, 16 threads",tiny,pops,0.0273,0.0273
+Desktop,discrete,NVIDIA GeForce RTX 4070 Ti,tiny,ui,0.0587,0.0235
+Desktop,integrated,AMD Ryzen 7 7800X3D 8-Core Processor (RADV RAPHAEL_MENDOCINO),tiny,ui,0.1123,0.0464
+Desktop,lavapipe,"llvmpipe (LLVM 23.1.5, 256 bits)",tiny,ui,0.8386,0.7692

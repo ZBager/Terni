@@ -156,7 +156,7 @@ Things to keep in mind:
   the same count compare the two on the same cores.
 - **Total and compute differ** by the readback, the cost of submitting and waiting, and
   the host's events. Most of it is the readback: by default every pop field comes back
-  every tick, 31 MiB at `medium` and 3 GiB at `colossal`. On a discrete GPU that
+  every tick, 26 MiB at `medium` and 2.7 GiB at `colossal`. On a discrete GPU that
   crosses PCIe and costs more than the compute itself; on an integrated GPU, which
   shares the system's memory, it costs less. What came back is checked against the
   state after the last tick. The CPU reference has its state in system memory already,
@@ -190,25 +190,25 @@ On two of the machines below (see [Reference results](#reference-results)), `med
 
 | Machine, device, read back | Total ms | p90 | p99 | Compute ms | Frame's GPU time | Frames late |
 | --- | --- | --- | --- | --- | --- | --- |
-| Laptop, Radeon 760M, every pop | 2.66 → 3.15 | 2.94 → 12.98 | 3.16 → 13.22 | 1.66 → 1.66 | 10.3 → 10.5 ms | 0 of 69 |
-| Laptop, RTX 4050, every pop | 3.85 → 7.98 | 4.20 → 8.62 | 4.46 → 9.24 | 0.58 → 0.57 | 10.0 → 15.8 ms | 51 of 67 |
-| Laptop, Radeon 760M, `ui` | 1.85 → 2.22 | 2.26 → 12.11 | 2.44 → 12.59 | 1.71 → 1.64 | 10.3 → 10.5 ms | 0 of 56 |
-| Laptop, RTX 4050, `ui` | 0.66 → 1.78 | 0.67 → 2.21 | 0.69 → 2.38 | 0.58 → 0.57 | 10.0 → 12.6 ms | 6 of 29 |
-| Desktop, 7800X3D integrated Radeon, every pop | 4.72 → 14.58 | 4.74 → 14.83 | 4.81 → 15.08 | 3.77 → 13.53 | 10.6 → 10.5 ms | 0 of 100 |
-| Desktop, RTX 4070 Ti, every pop | 1.55 → 3.84 | 1.56 → 4.12 | 1.57 → 4.26 | 0.16 → 0.19 | 9.8 → 15.0 ms | 24 of 40 |
-| Desktop, 7800X3D integrated Radeon, `ui` | 3.85 → 13.56 | 3.88 → 13.78 | 3.94 → 13.80 | 3.76 → 13.41 | 10.5 → 10.4 ms | 0 of 84 |
-| Desktop, RTX 4070 Ti, `ui` | 0.18 → 0.17 | 0.18 → 1.36 | 0.19 → 1.37 | 0.14 → 0.13 | 10.0 → 10.9 ms | 0 of 20 |
+| Laptop, Radeon 760M, every pop | 2.73 → 2.83 | 3.15 → 12.68 | 3.58 → 12.88 | 1.56 → 1.54 | 10.4 → 10.6 ms | 0 of 64 |
+| Laptop, RTX 4050, every pop | 3.39 → 6.45 | 3.62 → 7.15 | 3.98 → 8.10 | 0.51 → 0.51 | 10.2 → 16.3 ms | 39 of 56 |
+| Laptop, Radeon 760M, `ui` | 1.67 → 1.99 | 2.13 → 11.84 | 2.44 → 12.10 | 1.57 → 1.53 | 10.3 → 10.7 ms | 0 of 51 |
+| Laptop, RTX 4050, `ui` | 0.57 → 1.71 | 0.58 → 2.21 | 0.59 → 2.42 | 0.52 → 0.51 | 9.8 → 11.7 ms | 0 of 28 |
+| Desktop, 7800X3D integrated Radeon, every pop | 4.54 → 14.45 | 4.61 → 14.65 | 4.71 → 14.74 | 3.68 → 13.57 | 10.7 → 10.6 ms | 0 of 97 |
+| Desktop, RTX 4070 Ti, every pop | 1.35 → 3.69 | 1.59 → 3.86 | 1.73 → 4.19 | 0.16 → 0.18 | 10.5 → 14.6 ms | 23 of 40 |
+| Desktop, 7800X3D integrated Radeon, `ui` | 3.78 → 13.53 | 3.82 → 13.80 | 3.91 → 13.87 | 3.68 → 13.38 | 10.7 → 10.5 ms | 0 of 83 |
+| Desktop, RTX 4070 Ti, `ui` | 0.19 → 0.32 | 0.22 → 1.51 | 0.38 → 2.07 | 0.14 → 0.14 | 8.8 → 10.9 ms | 0 of 21 |
 
 - **On an integrated GPU, a tick that meets a frame waits for it, and the frames hardly
   change.** The Radeon 760M's ticks are short, so most of them miss the frames and only
   p90 and p99 rise, to about a frame and a tick. The 7800X3D's 2-compute-unit GPU takes
-  3.8 ms a tick, so nearly every tick meets a frame and takes about 14 ms; even its
+  3.7 ms a tick, so nearly every tick meets a frame and takes about 14 ms; even its
   compute time rises, because the frame runs between its stages.
 - **On a discrete GPU, the stages take about as long as alone, but every tick takes
-  longer, and so do the frames.** With every pop read back (31 MiB a tick), ticks back to
+  longer, and so do the frames.** With every pop read back (26 MiB a tick), ticks back to
   back push half or more of the frames past 16.7 ms on both machines. With only what the
-  interface shows read back, the RTX 4070 Ti still ticks in 0.17 ms (ticks that meet a
-  frame take about 1.4 ms) and no frame is late.
+  interface shows read back, no frame is late on either: the RTX 4070 Ti still ticks in
+  0.32 ms (ticks that meet a frame take about 1.5 ms), the RTX 4050 in 1.7 ms.
 - So read back only what your interface needs, and tick as often as the game needs, not
   as fast as the GPU allows. On a slow integrated GPU, expect a tick to take as long as
   a frame and a tick together. `GameSim::stage_times()` and `device_health()` measure the
@@ -228,17 +228,17 @@ them. Where a machine has no result for a device or a size, the chart says N/A.
 
 Only in the smallest world is the CPU reference faster than every GPU: a GPU tick costs a
 submission and a wait, however little work it has. From a million pops up, the RTX 4050
-computes a tick 55 to 60 times faster than one CPU thread, and every line rises about as
-steeply as the world grows. Reading every pop back makes a tick five to eight times as
+computes a tick 59 to 61 times faster than one CPU thread, and every line rises about as
+steeply as the world grows. Reading every pop back makes a tick five to seven times as
 long as its compute, yet it stays ahead of all twelve threads at every size from `medium` up.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/benchmark/tiers-speedup-dark.svg">
-  <img alt="Columns showing how many times faster than all 12 CPU threads each approach is at every tier on the RTX 4050 laptop. RTX 4050 compute rises from 1.1x at tiny to 8 to 9x from medium up; with every pop read back it stays between 1.2x and 1.5x; the Radeon 760M reaches about 2x; lavapipe stays below 1x and is N/A at giant and colossal." src="images/benchmark/tiers-speedup-light.svg">
+  <img alt="Columns showing how many times faster than all 12 CPU threads each approach is at every tier on the RTX 4050 laptop. RTX 4050 compute rises from 1.1x at tiny to about 9x from medium up; with every pop read back it stays between 1.3x and 1.8x from medium up; the Radeon 760M reaches about 2.2x; lavapipe stays below 1x and is N/A at giant and colossal." src="images/benchmark/tiers-speedup-light.svg">
 </picture>
 
 Against all twelve CPU threads, the GPU's lead stops growing at about a million pops:
-the RTX 4050 computes 8 to 9 times faster from there on, and 1.2 to 1.5 times faster with
+the RTX 4050 computes 9 to 9.5 times faster from there on, and 1.3 to 1.8 times faster with
 every pop read back. The integrated Radeon 760M, which reads back from the memory it
 shares with the CPU, is faster than the RTX 4050 from `medium` up once everything comes
 back.
@@ -253,7 +253,7 @@ back.
 Each GPU against the CPU reference on all threads of its own machine. The RTX 4050
 laptop and the desktop have results at every tier; the other three machines were
 measured at `medium` only. The discrete GPUs compute faster from 50,000 pops up;
-reading every pop back narrows their lead on Linux to 1.2 to 2.1 times from `medium` up. The
+reading every pop back narrows their lead on Linux to 1.3 to 2.5 times from `medium` up. The
 7800X3D's two-compute-unit integrated GPU is at best about as fast as its own CPU.
 
 ### The baseline on every machine
@@ -273,30 +273,32 @@ that table.
 
 ## Reference results
 
-`terni_bench 1`, with each size's default ticks, on five machines with Linux and GCC 16.
-The first two were measured on 25 November 2026, with NVIDIA driver 620.73 and Mesa 26.3;
-the others on 18 and 19 November with an earlier Terni, NVIDIA driver 620.70 and Mesa 26.2
-(RADV, the Intel driver and lavapipe).
+Each size's default ticks, on five machines with Linux and GCC 16. The first two ran
+`terni_bench 2` on 8 December 2026, with Terni ce26836, NVIDIA driver 620.85.02 and Mesa
+26.3.1. The other three, and the desktop with Windows, ran `terni_bench 1` on 18 and 19
+November with an earlier Terni, NVIDIA driver 620.70 and Mesa 26.2 (RADV, the Intel driver
+and lavapipe). Version 2 ends in the same state as version 1 but stores some fields in 8
+and 16 bits, so its times are lower on most GPUs: compare times only within one version.
+The charts above show both.
 
 - **RTX 4050 laptop**: Ryzen 5 7640HS (6 cores, 12 threads), Radeon 760M integrated GPU,
-  RTX 4050 Laptop GPU. Every size, with Terni e7b100b. Its GPUs' times with every pop read
-  back are medians of five runs; the rest are single runs.
+  RTX 4050 Laptop GPU. Every size. Its GPUs' times at `medium` with every pop read back
+  are medians of five runs; the rest are single runs.
 - **Desktop**: Ryzen 7 7800X3D (8 cores, 16 threads), its integrated Radeon GPU (2
-  compute units), RTX 4070 Ti. Every size, with Terni b51a1c9 (the two commits differ only in
-  small fields, which this world does not use), each a single run; the RTX 4070 Ti's
+  compute units), RTX 4070 Ti. Every size, each a single run; the RTX 4070 Ti's
   times with every pop read back vary by up to about 3% between runs.
-- **RTX 3070 laptop**: Ryzen 5 5600H (6 cores, 12 threads), RTX 3070 Laptop GPU.
-- **Intel laptop**: Core i5-7200U (2 cores, 4 threads, from 2016), Intel HD Graphics 620
+- **RTX 3070 laptop** (version 1): Ryzen 5 5600H (6 cores, 12 threads), RTX 3070 Laptop GPU.
+- **Intel laptop** (version 1): Core i5-7200U (2 cores, 4 threads, from 2016), Intel HD Graphics 620
   integrated GPU.
-- **Steam Deck**: its AMD APU (4 Zen 2 cores, 8 threads, and an integrated RDNA 2 GPU with
+- **Steam Deck** (version 1): its AMD APU (4 Zen 2 cores, 8 threads, and an integrated RDNA 2 GPU with
   8 compute units), with SteamOS; built and run in an Arch Linux container (Distrobox).
-- **Desktop, Windows**: the same desktop with Windows 11 (25H2), built with Visual Studio
+- **Desktop, Windows** (version 1): the same desktop with Windows 11 (25H2), built with Visual Studio
   2022 (MSVC 19.44), NVIDIA driver 610.88 and AMD's driver 25.2.1. Every size; no
   lavapipe. Logitech, AMD and fan-control programs were running in the background.
 
-Every run ended in the same state as every other at the same size, on every machine:
-`medium` (hash `83415c984147cf51`) on all of them, every size on the RTX 4050 laptop and
-the desktop, with Linux and with Windows.
+Every run ended in the same state as every other at the same size, on every machine and
+with both versions: `medium` (hash `83415c984147cf51`) on all of them, every size on the
+RTX 4050 laptop and the desktop, with Linux and with Windows.
 
 ### `medium`, the baseline
 
@@ -304,27 +306,27 @@ Every pop read back each tick (the default):
 
 | RTX 4050 laptop | Total ms | Compute ms | vs 1 CPU thread |
 | --- | ---: | ---: | ---: |
-| RTX 4050 Laptop | 3.83 | 0.50 | 7.8x |
-| Radeon 760M | 2.68 | 1.66 | 11x |
-| lavapipe, 12 threads | 38.0 | 36.0 | 0.8x |
-| CPU reference, 1 thread | 29.7 | | 1x |
-| CPU reference, 2 threads | 15.2 | | 2.0x |
-| CPU reference, 4 threads | 8.06 | | 3.7x |
-| CPU reference, 8 threads | 6.26 | | 4.7x |
-| CPU reference, 12 threads | 4.52 | | 6.6x |
+| RTX 4050 Laptop | 3.50 | 0.50 | 8.4x |
+| Radeon 760M | 2.38 | 1.53 | 12x |
+| lavapipe, 12 threads | 37.9 | 35.5 | 0.8x |
+| CPU reference, 1 thread | 29.5 | | 1x |
+| CPU reference, 2 threads | 15.2 | | 1.9x |
+| CPU reference, 4 threads | 7.97 | | 3.7x |
+| CPU reference, 8 threads | 6.34 | | 4.7x |
+| CPU reference, 12 threads | 4.61 | | 6.4x |
 
 | Desktop | Total ms | Compute ms | vs 1 CPU thread |
 | --- | ---: | ---: | ---: |
-| RTX 4070 Ti | 1.56 | 0.16 | 18x |
-| Ryzen 7800X3D integrated Radeon | 4.80 | 3.77 | 5.8x |
-| lavapipe, 16 threads | 24.9 | 24.1 | 1.1x |
-| CPU reference, 1 thread | 27.8 | | 1x |
-| CPU reference, 2 threads | 13.9 | | 2.0x |
-| CPU reference, 4 threads | 7.09 | | 3.9x |
-| CPU reference, 8 threads | 3.69 | | 7.5x |
-| CPU reference, 16 threads | 3.06 | | 9.1x |
+| RTX 4070 Ti | 1.33 | 0.16 | 21x |
+| Ryzen 7800X3D integrated Radeon | 4.55 | 3.68 | 6.1x |
+| lavapipe, 16 threads | 25.2 | 24.5 | 1.1x |
+| CPU reference, 1 thread | 28.0 | | 1x |
+| CPU reference, 2 threads | 14.2 | | 2.0x |
+| CPU reference, 4 threads | 7.34 | | 3.8x |
+| CPU reference, 8 threads | 3.80 | | 7.4x |
+| CPU reference, 16 threads | 3.14 | | 8.9x |
 
-| Desktop, Windows | Total ms | Compute ms | vs 1 CPU thread |
+| Desktop, Windows (version 1) | Total ms | Compute ms | vs 1 CPU thread |
 | --- | ---: | ---: | ---: |
 | RTX 4070 Ti | 1.56 | 0.16 | 22x |
 | Ryzen 7800X3D integrated Radeon | 6.13 | 4.53 | 5.5x |
@@ -334,7 +336,7 @@ Every pop read back each tick (the default):
 | CPU reference, 8 threads | 6.96 | | 4.9x |
 | CPU reference, 16 threads | 5.54 | | 6.1x |
 
-| RTX 3070 laptop | Total ms | Compute ms | vs 1 CPU thread |
+| RTX 3070 laptop (version 1) | Total ms | Compute ms | vs 1 CPU thread |
 | --- | ---: | ---: | ---: |
 | RTX 3070 Laptop | 6.21 | 0.39 | 6.1x |
 | lavapipe, 12 threads | 54.2 | 49.6 | 0.7x |
@@ -344,7 +346,7 @@ Every pop read back each tick (the default):
 | CPU reference, 8 threads | 8.22 | | 4.6x |
 | CPU reference, 12 threads | 8.09 | | 4.6x |
 
-| Intel laptop | Total ms | Compute ms | vs 1 CPU thread |
+| Intel laptop (version 1) | Total ms | Compute ms | vs 1 CPU thread |
 | --- | ---: | ---: | ---: |
 | Intel HD Graphics 620 | 22.1 | 17.2 | 2.6x |
 | lavapipe, 4 threads | 223 | 220 | 0.3x |
@@ -352,7 +354,7 @@ Every pop read back each tick (the default):
 | CPU reference, 2 threads | 28.9 | | 2.0x |
 | CPU reference, 4 threads | 22.2 | | 2.6x |
 
-| Steam Deck | Total ms | Compute ms | vs 1 CPU thread |
+| Steam Deck (version 1) | Total ms | Compute ms | vs 1 CPU thread |
 | --- | ---: | ---: | ---: |
 | Steam Deck GPU | 3.80 | 2.60 | 12x |
 | lavapipe, 8 threads | 113 | 110 | 0.4x |
@@ -364,16 +366,15 @@ Every pop read back each tick (the default):
 What they show:
 
 - **The time to read every pop back depends on the PCIe link.** The RTX 4070 Ti
-  computes a tick 19 times faster than all 16 threads of the 7800X3D, and reads back at
-  about 23 GB/s: with every pop read back it is still twice as fast. The RTX 4050
-  reads back at about 10 GB/s, 1.2 times faster than its 12 CPU threads in all. Its compute
-  alternates between 0.50 and 0.58 ms from run to run. The RTX
-  3070 Laptop computes faster than the RTX 4050 (0.39 ms) but reads
-  back at about 5.5 GB/s, so in all it takes 6.2 ms, still 1.3 times faster than its 12
-  CPU threads.
+  computes a tick 20 times faster than all 16 threads of the 7800X3D, and reads back at
+  about 23 GB/s: with every pop read back it is still 2.4 times as fast. The RTX 4050
+  reads back at about 9 GB/s, 1.3 times faster than its 12 CPU threads in all. Over five
+  runs its compute took 0.44 to 0.52 ms, and its total 2.8 to 3.5 ms. The RTX 3070 Laptop
+  (version 1) computes faster than the RTX 4050 (0.39 ms) but reads back at about 5.5
+  GB/s, so in all it takes 6.2 ms, still 1.3 times faster than its 12 CPU threads.
 - **Integrated GPUs differ widely.** The Radeon 760M (8 compute units) shares the
-  system's memory, reads back cheaply, and is 1.7 times as fast as its 12 CPU threads.
-  The 7800X3D's 2-compute-unit Radeon stays behind its CPU's 16 threads (4.80 against 3.06 ms
+  system's memory, reads back cheaply, and is 1.9 times as fast as its 12 CPU threads.
+  The 7800X3D's 2-compute-unit Radeon stays behind its CPU's 16 threads (4.55 against 3.14 ms
   with every pop read back). The 2016 HD Graphics 620
   computes a tick 1.3 times faster than all four CPU threads, and with every pop read
   back the two are even. The Steam Deck's GPU is 2.7 times faster than its 8 CPU threads
@@ -389,24 +390,24 @@ against compute ms:
 | `medium`, `--readback ui` | Total ms | Compute ms |
 | --- | ---: | ---: |
 | RTX 4070 Ti | 0.18 | 0.14 |
-| RTX 3070 Laptop | 0.57 | 0.42 |
-| RTX 4050 Laptop | 0.65 | 0.58 |
-| Radeon 760M | 1.81 | 1.70 |
-| Ryzen 7800X3D integrated Radeon | 3.86 | 3.76 |
-| Intel HD Graphics 620 | 17.6 | 17.2 |
-| Steam Deck GPU | 2.86 | 2.59 |
+| RTX 4050 Laptop | 0.56 | 0.51 |
+| Radeon 760M | 1.67 | 1.57 |
+| Ryzen 7800X3D integrated Radeon | 3.78 | 3.68 |
+| RTX 3070 Laptop (version 1) | 0.57 | 0.42 |
+| Intel HD Graphics 620 (version 1) | 17.6 | 17.2 |
+| Steam Deck GPU (version 1) | 2.86 | 2.59 |
 
 The same with `--readback ui` at every size, on the two machines measured at every size:
 
 | Total ms, every size | RTX 4070 Ti | 7800X3D integrated Radeon | RTX 4050 Laptop | Radeon 760M |
 | --- | ---: | ---: | ---: | ---: |
-| `tiny` | 0.052 | 0.112 | 0.063 | 0.196 |
-| `small` | 0.062 | 0.391 | 0.099 | 0.441 |
-| `medium` | 0.179 | 3.86 | 0.650 | 1.81 |
-| `large` | 1.38 | 17.7 | 4.19 | 9.11 |
-| `huge` | 2.33 | 29.3 | 6.72 | 14.8 |
-| `giant` | 10.8 | 146 | 27.5 | 64.7 |
-| `colossal` | 21.0 | 288 | 53.2 | 127 |
+| `tiny` | 0.059 | 0.112 | 0.062 | 0.181 |
+| `small` | 0.062 | 0.383 | 0.095 | 0.425 |
+| `medium` | 0.181 | 3.78 | 0.561 | 1.67 |
+| `large` | 1.22 | 17.5 | 3.79 | 8.22 |
+| `huge` | 2.04 | 29.1 | 6.04 | 13.7 |
+| `giant` | 9.95 | 147 | 25.6 | 61.8 |
+| `colossal` | 19.4 | 291 | 50.0 | 122 |
 
 ### Every size
 
@@ -415,25 +416,25 @@ compute ms in brackets:
 
 | RTX 4050 laptop | RTX 4050 Laptop | Radeon 760M | lavapipe, 12 threads | CPU, 1 thread | CPU, 12 threads |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| `tiny` | 0.065 (0.028) | 0.185 (0.101) | 0.865 | 0.029 | 0.030 |
-| `small` | 0.235 (0.058) | 0.463 (0.344) | 3.85 | 1.50 | 0.238 |
-| `medium` | 3.83 (0.499) | 2.68 (1.66) | 38.0 | 29.7 | 4.52 |
-| `large` | 19.9 (3.34) | 14.2 (8.49) | 143 | 182 | 27.4 |
-| `huge` | 30.8 (5.65) | 23.4 (14.2) | 236 | 311 | 47.4 |
-| `giant` | 150 (26.3) | 107 (64.2) | N/A | 1,498 | 221 |
-| `colossal` | 297 (52.4) | 212 (127) | N/A | 3,000 | 446 |
+| `tiny` | 0.065 (0.028) | 0.189 (0.101) | 0.853 | 0.029 | 0.030 |
+| `small` | 0.204 (0.059) | 0.458 (0.344) | 3.89 | 1.55 | 0.234 |
+| `medium` | 3.50 (0.498) | 2.38 (1.53) | 37.9 | 29.5 | 4.61 |
+| `large` | 16.5 (2.89) | 12.5 (7.74) | 140 | 177 | 27.3 |
+| `huge` | 25.7 (4.84) | 20.8 (13.2) | 229 | 297 | 46.3 |
+| `giant` | 136 (24.5) | 100 (61.4) | N/A | 1,447 | 220 |
+| `colossal` | 271 (48.9) | 198 (121) | N/A | 2,930 | 441 |
 
 | Desktop | RTX 4070 Ti | 7800X3D integrated Radeon | lavapipe, 16 threads | CPU, 1 thread | CPU, 16 threads |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| `tiny` | 0.053 (0.024) | 0.115 (0.047) | 0.826 | 0.027 | 0.028 |
-| `small` | 0.134 (0.032) | 0.430 (0.320) | 2.82 | 1.40 | 0.229 |
-| `medium` | 1.56 (0.160) | 4.80 (3.77) | 24.9 | 27.8 | 3.06 |
-| `large` | 9.36 (1.27) | 23.7 (17.3) | 91.9 | 167 | 17.7 |
-| `huge` | 14.5 (2.14) | 38.4 (28.9) | 150 | 288 | 31.1 |
-| `giant` | 71.5 (10.4) | 190 (145) | N/A | 1,402 | 151 |
-| `colossal` | 143 (20.7) | 375 (287) | N/A | 2,811 | 302 |
+| `tiny` | 0.053 (0.024) | 0.116 (0.047) | 0.842 | 0.027 | 0.027 |
+| `small` | 0.125 (0.032) | 0.418 (0.313) | 2.91 | 1.41 | 0.235 |
+| `medium` | 1.33 (0.157) | 4.55 (3.68) | 25.2 | 28.0 | 3.14 |
+| `large` | 7.95 (1.09) | 22.5 (17.1) | 91.3 | 167 | 18.2 |
+| `huge` | 12.4 (1.85) | 36.8 (28.6) | 148 | 283 | 31.2 |
+| `giant` | 64.9 (9.56) | 187 (146) | N/A | 1,371 | 153 |
+| `colossal` | 129 (19.0) | 380 (296) | N/A | 2,744 | 309 |
 
-| Desktop, Windows | RTX 4070 Ti | 7800X3D integrated Radeon | CPU, 1 thread | CPU, 16 threads |
+| Desktop, Windows (version 1) | RTX 4070 Ti | 7800X3D integrated Radeon | CPU, 1 thread | CPU, 16 threads |
 | --- | ---: | ---: | ---: | ---: |
 | `tiny` | 0.088 (0.030) | 0.153 (0.049) | 0.034 | 0.034 |
 | `small` | 0.173 (0.039) | 0.564 (0.381) | 1.71 | 0.325 |
@@ -444,14 +445,16 @@ compute ms in brackets:
 | `colossal` | 142 (20.7) | 414 (275) | 3,357 | 455 |
 
 From `large` up, a tick costs about the same per pop. Compute alone, the RTX 4050 is
-55 to 57 times faster than one CPU thread and 8 times faster than twelve; the RTX 4070
-Ti 132 to 136 times faster than one thread and 14 to 15 times faster than sixteen.
+59 to 61 times faster than one CPU thread and 9 to 9.5 times faster than twelve; the RTX
+4070 Ti 143 to 153 times faster than one thread and 16 to 17 times faster than sixteen.
 With every pop read back a tick takes five to seven times as long as its compute, and even so the
-RTX 4050 stays about 1.4 to 1.5 times faster than its twelve threads and the RTX 4070 Ti about
-twice as fast as its sixteen. lavapipe is N/A at `giant` and `colossal`: one pop
+RTX 4050 stays 1.6 to 1.8 times faster than its twelve threads and the RTX 4070 Ti 2.3 to 2.5
+times as fast as its sixteen. In `giant` and `colossal` pops refer to their province with
+32-bit refs, and the GPUs gain less from version 2 there than at `large` and `huge`. lavapipe is N/A at `giant` and `colossal`: one pop
 field is larger than the 128 MiB a buffer may have there.
 
-The same desktop with Windows (19 November, an earlier Terni) and with Linux, every pop read back:
+The same desktop with Windows and with Linux, both with `terni_bench 1` (19 and 25
+November), every pop read back:
 
 - The RTX 4070 Ti computes as fast on both from `medium` up (within 3%). Its total is the
   same at `medium`, `huge`, `giant` and `colossal` too (about 142 ms on both at `colossal`), but
@@ -467,9 +470,9 @@ The same desktop with Windows (19 November, an earlier Terni) and with Linux, ev
   sixteen at `medium`, with the GPU times unchanged.
 
 `colossal` with `--readback ui`, every pop staying on the GPU: the RTX 4070 Ti takes
-21.0 ms per tick, the RTX 3070 Laptop 25.4 ms (24.8 ms compute), the RTX 4050 53.2 ms,
-the Radeon 760M 127 ms, the Steam Deck 161 ms and the HD Graphics 620 688 ms, after a
-42-second start, all in the same state (hash `efd84db0206e40e3`). With every pop read
+19.4 ms per tick, the RTX 4050 50.0 ms and the Radeon 760M 122 ms; with version 1, the
+RTX 3070 Laptop took 25.4 ms (24.8 ms compute), the Steam Deck 161 ms and the HD Graphics
+620 688 ms, after a 42-second start. All ended in the same state (hash `efd84db0206e40e3`). With every pop read
 back the HD Graphics 620 is skipped: the 3 GiB of state and two 3 GiB readback buffers do
 not fit in the memory it shares with the CPU (`vkAllocateMemory` fails).
 
