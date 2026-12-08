@@ -3,7 +3,7 @@
 Terni follows semantic versioning from 1.0. Before 1.0, any minor version may change
 the API; changes are listed here.
 
-## 0.1.0 (unreleased)
+## 0.1.0 (2026-12-08)
 
 The first public version. Terni runs the tick of a grand-strategy game as Vulkan compute
 shaders, with bit-identical results on every GPU and CPU, so that it can drive lockstep
