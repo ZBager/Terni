@@ -35,8 +35,8 @@ Ryzen 5 7640HS (6 cores, 12 threads), an RTX 4050 and a Radeon 760M:
   faster. A desktop RTX 4070 Ti takes 0.16 ms. From a million pops up the lead stays about
   the same: with 100 million pops the RTX 4050 computes a tick in 49 ms, against 2.9 s
   and 441 ms. In smaller worlds it shrinks, and in the smallest (1,024 pops) the CPU
-  wins, 0.03 ms against 0.06 ms: a GPU tick costs a submission and a wait, however
-  little work it has.
+  wins, 0.03 ms against 0.065 ms for the whole tick: a GPU tick costs a submission and a
+  wait, however little work it has.
 - **Keep the state on the GPU.** The benchmark copies every pop back to system memory
   each tick (26 MiB for 1 million pops). That takes the RTX 4050's tick from 0.50 ms to
   3.5 ms in all, still 1.3 times faster than twelve CPU threads; the RTX 4070 Ti, with

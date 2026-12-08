@@ -60,7 +60,7 @@ The cache key covers Terni's GLSL library, so a new version of Terni (any change
 
 | Platform | Compilers | How it is tested |
 | --- | --- | --- |
-| Linux, x86-64 | GCC 12 or newer (the release packages are built with GCC 12 on Debian 12; Terni is developed with GCC 16) | The whole suite on every push (CI, lavapipe), and on NVIDIA, AMD and Intel GPUs on the reference machines of the [benchmark](benchmark.md) |
+| Linux, x86-64 | GCC 12 or newer (the release packages are built with GCC 12 on Debian 12; Terni is developed with GCC 16) | The whole suite on every push (CI, lavapipe), and on NVIDIA and AMD GPUs; the [benchmark](benchmark.md) also on an Intel GPU, with the same results |
 | Windows 10 and 11, x64 | Visual Studio 2022 and 2026 (MSVC); MinGW-w64 (GCC, MSYS2 UCRT64) | The whole suite on every push with all three (CI, lavapipe), and on an RTX 4070 Ti and an AMD integrated GPU |
 | Not supported | macOS, consoles, the web, 32-bit systems | |
 
@@ -94,7 +94,7 @@ Each holds what `cmake --install` installs:
   `terni_script_check`;
 - `share/licenses/terni/`: the licence and the notices files a game ships
   ([Licensing](licensing.md#the-notices-file));
-- `share/terni/shaders/`: the GLSL library, for `terni_add_shaders`;
+- `share/terni/shaders/`: the GLSL library, for shaders a host compiles itself;
 - `README.md` and `CHANGELOG.md`.
 
 At run time they need the Vulkan loader (a GPU driver installs it) and, for everything

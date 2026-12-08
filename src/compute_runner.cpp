@@ -351,7 +351,9 @@ ComputeRunner::ComputeRunner(uint32_t device_index, bool validation, const std::
         throw std::runtime_error("device '" + ctx.device_name() +
                                  "' cannot store 8 and 16-bit values, which this game's small fields need");
     if (ctx.properties().limits.maxPerStageDescriptorStorageBuffers < n)
-        throw std::runtime_error("device supports too few storage buffers per shader stage");
+        throw std::runtime_error("device supports too few storage buffers per shader stage (" +
+                                 std::to_string(ctx.properties().limits.maxPerStageDescriptorStorageBuffers) +
+                                 ", this game needs " + std::to_string(n) + ")");
 
     // ---- buffers + upload through a reused 256 MiB staging buffer
     const auto t0 = std::chrono::steady_clock::now();

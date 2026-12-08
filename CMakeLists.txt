@@ -179,36 +179,6 @@ if(TERNI_C_API)
 endif()
 
 # ---------------------------------------------------------------------------
-# terni_add_shaders(<target> OUTPUT_DIR <dir> SOURCES <*.comp>... [INCLUDE_DIRS <dir>...])
-# Offline-compiles compute shaders with the Terni GLSL library on the include path
-# (for hosts that ship SPIR-V instead of compiling rules at load time).
-# ---------------------------------------------------------------------------
-function(terni_add_shaders target)
-  cmake_parse_arguments(ARG "" "OUTPUT_DIR" "SOURCES;INCLUDE_DIRS" ${ARGN})
-  find_program(TERNI_GLSLC glslc REQUIRED HINTS ${Vulkan_GLSLC_EXECUTABLE})
-  file(MAKE_DIRECTORY ${ARG_OUTPUT_DIR})
-  set(includes -I ${TERNI_SHADER_INCLUDE})
-  foreach(dir ${ARG_INCLUDE_DIRS})
-    list(APPEND includes -I ${dir})
-  endforeach()
-  set(outputs)
-  foreach(src ${ARG_SOURCES})
-    get_filename_component(name ${src} NAME_WE)
-    set(spv ${ARG_OUTPUT_DIR}/${name}.spv)
-    add_custom_command(
-      OUTPUT ${spv}
-      COMMAND ${TERNI_GLSLC} --target-env=vulkan1.3 -O ${includes} -MD -MF ${spv}.d ${src} -o ${spv}
-      DEPENDS ${src}
-      DEPFILE ${spv}.d
-      COMMENT "glslc ${name}.comp"
-      VERBATIM)
-    list(APPEND outputs ${spv})
-  endforeach()
-  add_custom_target(${target}_shaders DEPENDS ${outputs})
-  add_dependencies(${target} ${target}_shaders)
-endfunction()
-
-# ---------------------------------------------------------------------------
 # Tools
 # ---------------------------------------------------------------------------
 if(TERNI_COMPILE_TOOL)
@@ -298,6 +268,33 @@ if(TERNI_BUILD_TESTS)
                                                TERNI_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}"
                                                TERNI_TEST_BINARY_DIR="${CMAKE_CURRENT_BINARY_DIR}")
   endfunction()
+  # terni_test_shaders(<target> OUTPUT_DIR <dir> SOURCES <*.comp>...): compiles the tests' own compute
+  # shaders with glslc, with Terni's GLSL library on the include path. Not game rules: those go through
+  # compile_rules(), with the generated prelude.
+  function(terni_test_shaders target)
+    cmake_parse_arguments(ARG "" "OUTPUT_DIR" "SOURCES;INCLUDE_DIRS" ${ARGN})
+    find_program(TERNI_GLSLC glslc REQUIRED HINTS ${Vulkan_GLSLC_EXECUTABLE})
+    file(MAKE_DIRECTORY ${ARG_OUTPUT_DIR})
+    set(includes -I ${TERNI_SHADER_INCLUDE})
+    foreach(dir ${ARG_INCLUDE_DIRS})
+      list(APPEND includes -I ${dir})
+    endforeach()
+    set(outputs)
+    foreach(src ${ARG_SOURCES})
+      get_filename_component(name ${src} NAME_WE)
+      set(spv ${ARG_OUTPUT_DIR}/${name}.spv)
+      add_custom_command(
+        OUTPUT ${spv}
+        COMMAND ${TERNI_GLSLC} --target-env=vulkan1.3 -O ${includes} -MD -MF ${spv}.d ${src} -o ${spv}
+        DEPENDS ${src}
+        DEPFILE ${spv}.d
+        COMMENT "glslc ${name}.comp"
+        VERBATIM)
+      list(APPEND outputs ${spv})
+    endforeach()
+    add_custom_target(${target}_shaders DEPENDS ${outputs})
+    add_dependencies(${target} ${target}_shaders)
+  endfunction()
 
   terni_test(test_fixed tests/test_fixed.cpp)
   add_test(NAME fixed_point COMMAND test_fixed)
@@ -385,7 +382,7 @@ if(TERNI_BUILD_TESTS)
   if(TERNI_HAVE_INT128)
     terni_test(test_gpu_parity tests/test_gpu_parity.cpp)
     target_compile_definitions(test_gpu_parity PRIVATE TERNI_TEST_SHADER_DIR="${CMAKE_CURRENT_BINARY_DIR}/tests/shaders")
-    terni_add_shaders(test_gpu_parity
+    terni_test_shaders(test_gpu_parity
       OUTPUT_DIR ${CMAKE_CURRENT_BINARY_DIR}/tests/shaders
       SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/tests/shaders/parity_ops.comp
               ${CMAKE_CURRENT_SOURCE_DIR}/tests/shaders/parity_reduce.comp)
@@ -393,7 +390,7 @@ if(TERNI_BUILD_TESTS)
 
     terni_test(test_wide tests/test_wide.cpp)
     target_compile_definitions(test_wide PRIVATE TERNI_TEST_SHADER_DIR="${CMAKE_CURRENT_BINARY_DIR}/tests/shaders")
-    terni_add_shaders(test_wide
+    terni_test_shaders(test_wide
       OUTPUT_DIR ${CMAKE_CURRENT_BINARY_DIR}/tests/shaders
       SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/tests/shaders/parity_wide.comp)
     add_test(NAME wide_integers COMMAND test_wide)
@@ -527,7 +524,7 @@ install(DIRECTORY include/terni ${CMAKE_CURRENT_BINARY_DIR}/generated/include/te
 set(TERNI_NOTICES_DIR ${CMAKE_CURRENT_SOURCE_DIR}/notices CACHE INTERNAL "Terni's licence notices")
 install(FILES LICENSE LICENSE-EXCEPTION notices/Terni-NOTICES.txt notices/Terni-runtime-NOTICES.txt
         DESTINATION ${CMAKE_INSTALL_DATADIR}/licenses/terni)
-install(DIRECTORY shaders/terni DESTINATION ${CMAKE_INSTALL_DATADIR}/terni/shaders)  # for terni_add_shaders users
+install(DIRECTORY shaders/terni DESTINATION ${CMAKE_INSTALL_DATADIR}/terni/shaders)  # for hosts that compile shaders of their own
 install(EXPORT TerniTargets NAMESPACE Terni:: DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/Terni)
 # A release package for Visual Studio carries shaderc's DLL beside the programs and the
 # terni library, which need it (its licence is in Terni-NOTICES.txt). Elsewhere shaderc
