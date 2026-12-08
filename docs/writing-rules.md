@@ -101,10 +101,14 @@ small (a `ref16` and a `count8`) and with four, against 32-bit ones:
 
 | | `medium`, two | `medium`, four | `large`, two | `large`, four |
 | --- | ---: | ---: | ---: | ---: |
-| RTX 4050 Laptop | -16% | -27% | -13% | -19% |
+| RTX 4050 Laptop | 0% | -27% | -13% | -19% |
 | RTX 4070 Ti | 0% | 0% | -11% | -19% |
 | Radeon 760M | -6% | -10% | -8% | -13% |
 | 7800X3D integrated Radeon | -2% | -2% | -2% | -2% |
+
+The RTX 4050's compute at `medium` varies by about 15% from run to run (0.44 to 0.52 ms
+over five runs), so its figures there are the least certain; the benchmark itself has used
+these two small fields since its version 2 ([Benchmark](benchmark.md)).
 
 A tick with every pop read back gains more, since there is less to copy: with four small
 fields it took 23 to 30% less time on the RTX GPUs, 9 to 18% less on the Radeon 760M and 8%
