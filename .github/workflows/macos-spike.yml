@@ -44,7 +44,8 @@ jobs:
         run: |
           echo "VULKAN_SDK=$VULKAN_SDK"
           ls "$VULKAN_SDK" "$VULKAN_SDK/lib" | head -60
-          find "$VULKAN_SDK" "$HOME/vulkan-sdk" /usr/local/share/vulkan -name '*.json' -path '*icd.d*' 2>/dev/null | sort -u | tee "$RUNNER_TEMP/icds.txt"
+          # the SDK's own drivers (its demo apps carry copies of MoltenVK's)
+          ls "$VULKAN_SDK"/share/vulkan/icd.d/*.json | tee "$RUNNER_TEMP/icds.txt"
           for icd in $(cat "$RUNNER_TEMP/icds.txt"); do echo "== $icd"; cat "$icd"; done
       - name: vulkaninfo, default and with each driver
         continue-on-error: true
@@ -63,7 +64,7 @@ jobs:
         id: build
         if: steps.configure.outcome == 'success'
         continue-on-error: true
-        run: cmake --build build -k 0
+        run: cmake --build build -- -k 0  # every error, not only the first
       - name: Tests and mini_galaxy with each driver
         if: steps.build.outcome == 'success'
         continue-on-error: true
