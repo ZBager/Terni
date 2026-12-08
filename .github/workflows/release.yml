@@ -82,7 +82,7 @@ jobs:
           cmake --install build --prefix "$PACKAGE"
           cp README.md CHANGELOG.md "$PACKAGE/"
           tar czf "$PACKAGE.tar.gz" "$PACKAGE"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: ${{ env.PACKAGE }}
           path: ${{ env.PACKAGE }}.tar.gz
@@ -111,7 +111,7 @@ jobs:
       - uses: ilammy/msvc-dev-cmd@v1
         with:
           arch: x64
-      - uses: actions/setup-dotnet@v4  # the C# wrapper's test
+      - uses: actions/setup-dotnet@v6  # the C# wrapper's test
         with:
           dotnet-version: 8.0.x
       - run: cmake --preset windows-msvc -DTERNI_INSTALL_SHADERC=ON
@@ -123,7 +123,7 @@ jobs:
           cmake --install build-windows-msvc --prefix $env:PACKAGE
           Copy-Item README.md, CHANGELOG.md $env:PACKAGE
           Compress-Archive -Path $env:PACKAGE -DestinationPath "$env:PACKAGE.zip"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: ${{ env.PACKAGE }}
           path: ${{ env.PACKAGE }}.zip
@@ -169,7 +169,7 @@ jobs:
       - name: Package
         shell: pwsh
         run: Compress-Archive -Path $env:PACKAGE -DestinationPath "$env:PACKAGE.zip"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: ${{ env.PACKAGE }}
           path: ${{ env.PACKAGE }}.zip
@@ -183,7 +183,7 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           path: dist
           merge-multiple: true
