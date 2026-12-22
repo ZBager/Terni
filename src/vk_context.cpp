@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Rafał Zając
 #include "terni/vk_context.hpp"
 #include "utf8_path.hpp"
+#include "vk_made.hpp"
 
 #include <algorithm>
 #include <chrono>
@@ -24,6 +25,8 @@
 #endif
 
 namespace terni {
+
+using detail::made;
 
 namespace {
 
@@ -224,6 +227,10 @@ std::vector<DeviceInfo> VulkanContext::list_devices() {
     bool no_driver = false;
     VkInstance instance = create_instance(false, &no_driver);
     if (no_driver) return out;  // no devices, usable or not
+    struct Destroy {  // also when something below throws
+        VkInstance instance;
+        ~Destroy() { vkDestroyInstance(instance, nullptr); }
+    } destroy{instance};
     auto devs = enumerate(instance);
     for (uint32_t i = 0; i < devs.size(); ++i) {
         VkPhysicalDeviceProperties props;
@@ -250,7 +257,6 @@ std::vector<DeviceInfo> VulkanContext::list_devices() {
         }
         out.push_back(std::move(info));
     }
-    vkDestroyInstance(instance, nullptr);
     return out;
 }
 
@@ -281,9 +287,9 @@ int pick_device(DevicePreference preference, const std::array<uint8_t, 16>* uuid
     return best;
 }
 
-VulkanContext::VulkanContext(uint32_t device_index, bool enable_validation) {
-    instance_ = create_instance(enable_validation);
-
+// Delegates, so that the destructor runs when the rest throws.
+VulkanContext::VulkanContext(uint32_t device_index, bool enable_validation)
+    : VulkanContext(create_instance(enable_validation)) {
     // ---- 1. pick the physical device
     auto devs = enumerate(instance_);
     if (device_index >= devs.size()) throw std::runtime_error("no Vulkan device with index " + std::to_string(device_index));
@@ -374,7 +380,7 @@ VulkanContext::VulkanContext(uint32_t device_index, bool enable_validation) {
     if (have_device_extension(physical_, "VK_KHR_portability_subset")) extensions.push_back("VK_KHR_portability_subset");
     dci.enabledExtensionCount = static_cast<uint32_t>(extensions.size());
     dci.ppEnabledExtensionNames = extensions.empty() ? nullptr : extensions.data();
-    VK_CHECK(vkCreateDevice(physical_, &dci, nullptr, &device_));
+    VK_CHECK(made(vkCreateDevice(physical_, &dci, nullptr, &device_), device_));
     vkGetDeviceQueue(device_, queue_family_, 0, &queue_);
     if (calibrated)
         get_calibrated_ = reinterpret_cast<PFN_vkGetCalibratedTimestampsEXT>(vkGetDeviceProcAddr(
@@ -385,12 +391,12 @@ VulkanContext::VulkanContext(uint32_t device_index, bool enable_validation) {
     VkCommandPoolCreateInfo pci{VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO};
     pci.flags = VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT;
     pci.queueFamilyIndex = queue_family_;
-    VK_CHECK(vkCreateCommandPool(device_, &pci, nullptr, &pool_));
+    VK_CHECK(made(vkCreateCommandPool(device_, &pci, nullptr, &pool_), pool_));
 
     // ---- 5. a fence: the GPU signals it when a submission finishes, the CPU waits on it
     VkFenceCreateInfo fci{VK_STRUCTURE_TYPE_FENCE_CREATE_INFO};
-    VK_CHECK(vkCreateFence(device_, &fci, nullptr, &fence_));
-    VK_CHECK(vkCreateFence(device_, &fci, nullptr, &async_fence_));
+    VK_CHECK(made(vkCreateFence(device_, &fci, nullptr, &fence_), fence_));
+    VK_CHECK(made(vkCreateFence(device_, &fci, nullptr, &async_fence_), async_fence_));
 }
 
 bool VulkanContext::device_clock(uint64_t& ticks) const {
@@ -437,22 +443,27 @@ GpuBuffer VulkanContext::create_buffer(VkDeviceSize size, VkBufferUsageFlags usa
     bci.size = size;
     bci.usage = usage;
     bci.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
-    VK_CHECK(vkCreateBuffer(device_, &bci, nullptr, &b.buffer));
+    try {
+        VK_CHECK(made(vkCreateBuffer(device_, &bci, nullptr, &b.buffer), b.buffer));
 
-    VkMemoryRequirements req;
-    vkGetBufferMemoryRequirements(device_, b.buffer, &req);
+        VkMemoryRequirements req;
+        vkGetBufferMemoryRequirements(device_, b.buffer, &req);
 
-    // Note: real engines sub-allocate many buffers from a few big allocations
-    // (that's what the VMA library does). One allocation per buffer is fine for
-    // a few dozen buffers.
-    VkMemoryAllocateInfo mai{VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO};
-    mai.allocationSize = req.size;
-    mai.memoryTypeIndex = find_memory_type(req.memoryTypeBits, required, preferred);
-    VK_CHECK(vkAllocateMemory(device_, &mai, nullptr, &b.memory));
-    VK_CHECK(vkBindBufferMemory(device_, b.buffer, b.memory, 0));
+        // Note: real engines sub-allocate many buffers from a few big allocations
+        // (that's what the VMA library does). One allocation per buffer is fine for
+        // a few dozen buffers.
+        VkMemoryAllocateInfo mai{VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO};
+        mai.allocationSize = req.size;
+        mai.memoryTypeIndex = find_memory_type(req.memoryTypeBits, required, preferred);
+        VK_CHECK(made(vkAllocateMemory(device_, &mai, nullptr, &b.memory), b.memory));
+        VK_CHECK(vkBindBufferMemory(device_, b.buffer, b.memory, 0));
 
-    if (required & VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT)
-        VK_CHECK(vkMapMemory(device_, b.memory, 0, VK_WHOLE_SIZE, 0, &b.mapped));
+        if (required & VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT)
+            VK_CHECK(made(vkMapMemory(device_, b.memory, 0, VK_WHOLE_SIZE, 0, &b.mapped), b.mapped));
+    } catch (...) {
+        destroy_buffer(b);
+        throw;
+    }
     return b;
 }
 

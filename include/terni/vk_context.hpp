@@ -152,6 +152,7 @@ public:
     std::string device_name() const { return props_.deviceName; }
 
 private:
+    explicit VulkanContext(VkInstance instance) : instance_(instance) {}
     uint32_t find_memory_type(uint32_t type_bits, VkMemoryPropertyFlags required,
                               VkMemoryPropertyFlags preferred) const;
 

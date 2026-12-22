@@ -54,6 +54,7 @@ jobs:
       - name: Validation layer reports nothing
         run: |
           VK_LOADER_DEBUG=layer VK_INSTANCE_LAYERS=VK_LAYER_KHRONOS_validation ./build-linux/test_embedding > validation.txt 2>&1
+          VK_INSTANCE_LAYERS=VK_LAYER_KHRONOS_validation ./build-linux/test_failed_start >> validation.txt 2>&1
           grep -q 'Insert instance layer "VK_LAYER_KHRONOS_validation"' validation.txt
           if grep -E "VUID|Validation Error" validation.txt; then exit 1; fi
       - name: Synchronization validation reports nothing (host writes, ticks that do not block, device moves)

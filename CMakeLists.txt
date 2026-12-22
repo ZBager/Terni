@@ -352,6 +352,10 @@ if(TERNI_BUILD_TESTS)
   terni_test(test_device_health tests/test_device_health.cpp)
   target_include_directories(test_device_health PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
   add_test(NAME device_health COMMAND test_device_health)
+  terni_test(test_failed_start tests/test_failed_start.cpp)
+  # It defines some Vulkan functions itself; hidden, so that the Vulkan loader keeps its own
+  set_target_properties(test_failed_start PROPERTIES CXX_VISIBILITY_PRESET hidden)
+  add_test(NAME failed_start COMMAND test_failed_start)
   terni_test(test_broken_rules tests/test_broken_rules.cpp)
   add_test(NAME broken_rules COMMAND test_broken_rules)
   terni_test(test_paths tests/test_paths.cpp)  # UTF-8 paths on every platform

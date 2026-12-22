@@ -12,8 +12,11 @@
 
 #include "terni/vk_context.hpp"
 #include "device_clock.hpp"
+#include "vk_made.hpp"
 
 namespace terni {
+
+using detail::made;
 
 namespace {
 
@@ -134,6 +137,13 @@ struct ComputeRunner::Impl {
                                         data.data()};
         const size_t S = spirv ? spirv->size() : stages.size();
         std::vector<VkShaderModule> modules(S);
+        struct Destroy {  // also when something below throws
+            VkDevice d;
+            const std::vector<VkShaderModule>& modules;
+            ~Destroy() {
+                for (VkShaderModule mod : modules) vkDestroyShaderModule(d, mod, nullptr);
+            }
+        } destroy{d, modules};
         std::vector<VkComputePipelineCreateInfo> cis(S);
         for (size_t s = 0; s < S; ++s) {
             modules[s] = spirv                    ? ctx.create_shader((*spirv)[s])
@@ -148,8 +158,11 @@ struct ComputeRunner::Impl {
             cis[s].layout = layout;
         }
         std::vector<VkPipeline> out(S);
-        VK_CHECK(vkCreateComputePipelines(d, VK_NULL_HANDLE, static_cast<uint32_t>(S), cis.data(), nullptr, out.data()));
-        for (VkShaderModule mod : modules) vkDestroyShaderModule(d, mod, nullptr);
+        const VkResult pipelines_created =
+            vkCreateComputePipelines(d, VK_NULL_HANDLE, static_cast<uint32_t>(S), cis.data(), nullptr, out.data());
+        if (pipelines_created != VK_SUCCESS)  // some may have been made; the others are null
+            for (VkPipeline p : out) vkDestroyPipeline(d, p, nullptr);
+        VK_CHECK(pipelines_created);
         return out;
     }
 
@@ -329,12 +342,15 @@ struct ComputeRunner::Impl {
     }
 };
 
+ComputeRunner::ComputeRunner(std::unique_ptr<Impl> impl) : impl_(std::move(impl)) {}
+
+// Delegates, so that the destructor runs when the rest throws: what it makes goes into Impl at once.
 ComputeRunner::ComputeRunner(uint32_t device_index, bool validation, const std::string& shader_dir,
                              const std::vector<ComputeBufferSpec>& specs, const std::vector<ComputeStageSpec>& stages,
                              const std::vector<uint32_t>& zero_each_tick, bool shared_reduction,
                              const std::vector<ComputeSpecConstant>& constants,
                              const std::vector<std::vector<uint32_t>>& clears, bool small_fields)
-    : impl_(std::make_unique<Impl>(device_index, validation)) {
+    : ComputeRunner(std::make_unique<Impl>(device_index, validation)) {
     Impl& m = *impl_;
     VulkanContext& ctx = m.ctx;
     VkDevice d = ctx.device();
@@ -359,11 +375,13 @@ ComputeRunner::ComputeRunner(uint32_t device_index, bool validation, const std::
     const auto t0 = std::chrono::steady_clock::now();
     uint64_t total = 0;
     const uint64_t max_range = ctx.properties().limits.maxStorageBufferRange;
+    for (const auto& s : specs)  // before any is made
+        if (s.bytes > max_range)
+            throw std::runtime_error("buffer '" + s.name + "' (" + std::to_string(s.bytes >> 20) +
+                                     " MiB) exceeds maxStorageBufferRange");
+    m.buffers.reserve(n);
     for (const auto& s : specs) {
         const uint64_t bytes = std::max<uint64_t>(s.bytes, 4);  // Vulkan forbids empty buffers
-        if (bytes > max_range)
-            throw std::runtime_error("buffer '" + s.name + "' (" + std::to_string(bytes >> 20) +
-                                     " MiB) exceeds maxStorageBufferRange");
         m.buffers.push_back(ctx.create_buffer(bytes,
                                               VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT |
                                                   VK_BUFFER_USAGE_TRANSFER_SRC_BIT,
@@ -372,8 +390,9 @@ ComputeRunner::ComputeRunner(uint32_t device_index, bool validation, const std::
     }
     m.device_bytes = total;
     const uint64_t chunk = std::min(total, STAGING_CHUNK);
-    GpuBuffer staging = ctx.create_buffer(chunk, VK_BUFFER_USAGE_TRANSFER_SRC_BIT,
-                                          VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
+    GpuBuffer& staging = m.staging;  // not used for queued writes yet
+    staging = ctx.create_buffer(chunk, VK_BUFFER_USAGE_TRANSFER_SRC_BIT,
+                                VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
     for (uint32_t b = 0; b < n; ++b) {
         for (uint64_t off = 0; off < specs[b].bytes; off += chunk) {
             const uint64_t len = std::min(chunk, specs[b].bytes - off);
@@ -402,13 +421,13 @@ ComputeRunner::ComputeRunner(uint32_t device_index, bool validation, const std::
     VkDescriptorSetLayoutCreateInfo lci{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO};
     lci.bindingCount = n;
     lci.pBindings = lb.data();
-    VK_CHECK(vkCreateDescriptorSetLayout(d, &lci, nullptr, &m.set_layout));
+    VK_CHECK(made(vkCreateDescriptorSetLayout(d, &lci, nullptr, &m.set_layout), m.set_layout));
     VkDescriptorPoolSize ps{VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, n};
     VkDescriptorPoolCreateInfo pci{VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO};
     pci.maxSets = 1;
     pci.poolSizeCount = 1;
     pci.pPoolSizes = &ps;
-    VK_CHECK(vkCreateDescriptorPool(d, &pci, nullptr, &m.pool));
+    VK_CHECK(made(vkCreateDescriptorPool(d, &pci, nullptr, &m.pool), m.pool));
     VkDescriptorSetAllocateInfo ai{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO};
     ai.descriptorPool = m.pool;
     ai.descriptorSetCount = 1;
@@ -432,7 +451,7 @@ ComputeRunner::ComputeRunner(uint32_t device_index, bool validation, const std::
     plci.pSetLayouts = &m.set_layout;
     plci.pushConstantRangeCount = 1;
     plci.pPushConstantRanges = &push;
-    VK_CHECK(vkCreatePipelineLayout(d, &plci, nullptr, &m.layout));
+    VK_CHECK(made(vkCreatePipelineLayout(d, &plci, nullptr, &m.layout), m.layout));
 
     // ---- pipelines
     const size_t S = stages.size();
@@ -442,7 +461,7 @@ ComputeRunner::ComputeRunner(uint32_t device_index, bool validation, const std::
         VkQueryPoolCreateInfo qci{VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO};
         qci.queryType = VK_QUERY_TYPE_TIMESTAMP;
         qci.queryCount = static_cast<uint32_t>(S + 2);  // after each stage, and at the end of the readbacks
-        VK_CHECK(vkCreateQueryPool(d, &qci, nullptr, &m.queries));
+        VK_CHECK(made(vkCreateQueryPool(d, &qci, nullptr, &m.queries), m.queries));
     }
     m.timings.assign(S, {});
     m.stage_ns.assign(S, 0.0);
