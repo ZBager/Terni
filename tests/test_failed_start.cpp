@@ -37,10 +37,12 @@ VkDevice the_device = VK_NULL_HANDLE;
 
 // ---- the call that fails
 int calls = 0, fail_at = 0;  // the fail_at-th call that can fail does; 0: none
+const char* fail_only = nullptr;  // count only calls of this function
 VkResult fail_with = VK_SUCCESS;
 const char* failed_call = nullptr;  // the one that did
 bool fails(const char* name) {
     if (failed_call && fail_with == VK_ERROR_DEVICE_LOST) return true;  // it stays lost
+    if (fail_only && std::strcmp(name, fail_only) != 0) return false;
     if (++calls != fail_at) return false;
     failed_call = name;
     return true;
@@ -292,6 +294,22 @@ int main() {
         for (; fails_cleanly(n, VK_ERROR_OUT_OF_DEVICE_MEMORY, use); n += step) ++made_to_fail;
         CHECK(made_to_fail > 1);
         for (int k = 1; k < n; k += 7) made_to_fail += fails_cleanly(k, VK_ERROR_DEVICE_LOST, use);
+
+        // tick_checked() that runs out of memory for its copies of the state works when called again
+        {
+            GameSim sim(*game, o);
+            calls = 0, fail_at = 2, fail_with = VK_ERROR_OUT_OF_DEVICE_MEMORY, fail_only = "vkAllocateMemory";
+            bool threw = false;
+            try {
+                sim.tick_checked();
+            } catch (const std::exception&) {
+                threw = true;
+            }
+            CHECK(threw && failed_call);
+            fail_at = 0, fail_only = failed_call = nullptr;
+            CHECK(sim.tick_checked().empty());
+            CHECK(sim.ticks() == 1);  // the first call did none
+        }
 
         // a buffer that is too large for the device is found before any is made
         uint64_t most = 0;

@@ -726,10 +726,10 @@ std::vector<ComputeRunner::OrderDiff> ComputeRunner::tick_checked(const std::vec
     std::vector<uint64_t> at(B);  // where each buffer sits in check_rb
     uint64_t total = 0;
     for (size_t b = 0; b < B; ++b) at[b] = total, total += m.buffers[b].size;
-    if (m.backup.empty())
-        for (const auto& buf : m.buffers)
-            m.backup.push_back(m.ctx.create_buffer(buf.size, VK_BUFFER_USAGE_TRANSFER_SRC_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT,
-                                                   VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT));
+    while (m.backup.size() < B)  // goes on where a call that ran out of memory stopped
+        m.backup.push_back(m.ctx.create_buffer(m.buffers[m.backup.size()].size,
+                                               VK_BUFFER_USAGE_TRANSFER_SRC_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT,
+                                               VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT));
     if (!m.check_rb.buffer)
         m.check_rb = m.ctx.create_buffer(total, VK_BUFFER_USAGE_TRANSFER_DST_BIT,
                                          VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
