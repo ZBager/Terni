@@ -905,6 +905,9 @@ terni_status terni_add_modifiers(terni_world* world, uint32_t bundle, uint32_t e
         world->need_bundle(bundle);
         if (row_count && !rows) throw Fail(TERNI_INVALID, "no rows given (NULL)");
         for (size_t i = 0; i < row_count; ++i) world->need_row(entity, rows[i]);  // all or nothing
+        // rows that die in a tick in flight make room: collect it before counting, as add_modifier() does
+        const auto& types = world->game->entities;
+        if (std::any_of(types.begin(), types.end(), [](const terni::EntityDef& e) { return e.dynamic; })) sim.end_tick();
         if (sim.modifier_count() + row_count > world->game->modifier_capacity)
             throw Fail(TERNI_INVALID, "the modifier store has room for " +
                                           std::to_string(world->game->modifier_capacity - sim.modifier_count()) +

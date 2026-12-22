@@ -555,6 +555,30 @@ static void dynamic_entities(void) {
     terni_world_destroy(w);
 }
 
+// An army that dies in a tick frees its modifier's place in the store. A host that adds
+// modifiers while that tick runs finds the place free, as one that ticks first does.
+static void modifiers_while_an_army_dies(void) {
+    for (int in_flight = 0; in_flight < 2; ++in_flight) {
+        terni_world* w = loaded(armies);
+        const uint32_t army = (uint32_t)terni_find_entity(w, "army");
+        const uint32_t drilled = (uint32_t)terni_find_bundle(w, "drilled");
+        OK(terni_set_modifier_capacity(w, 1));
+        CHECK(start_on(w, -1));
+        terni_modifier guard, next;
+        OK(terni_add_modifier(w, drilled, army, 0, 65536, 0, &guard));
+        for (int t = 0; t < 4; ++t) OK(terni_tick(w));
+        CHECK(terni_alive(w, army, 0) && terni_modifier_alive(w, guard));
+        const uint32_t row = 1;
+        CHECK(terni_add_modifiers(w, drilled, army, &row, 1, 65536, 0, &next) == TERNI_INVALID);  // full
+        if (in_flight) OK(terni_begin_tick(w));  // the guard's last tick
+        else OK(terni_tick(w));
+        OK(terni_add_modifiers(w, drilled, army, &row, 1, 65536, 0, &next));
+        CHECK(!terni_alive(w, army, 0) && !terni_modifier_alive(w, guard) && terni_modifier_alive(w, next));
+        CHECK(next.slot == guard.slot);
+        terni_world_destroy(w);
+    }
+}
+
 static void small_fields(void) {
     terni_world* w = loaded(small);
     CHECK(terni_small_fields(w) == 1);
@@ -632,6 +656,7 @@ int main(int argc, char** argv) {
     compiled_ahead();
     options_of_any_size();
     dynamic_entities();
+    modifiers_while_an_army_dies();
     small_fields();
     printf("test_c_api: %s\n", failures == 0 ? "PASS" : "FAIL");
     return failures == 0 ? 0 : 1;

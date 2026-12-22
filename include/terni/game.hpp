@@ -526,8 +526,9 @@ public:
     // result never depends on when a host collects. tick_result() still gives the last
     // collected tick's results. read_field(), read_each_tick(), save(), load(), snapshot(),
     // tick_checked(), move_to_device() and a first modifier_total()/modifier_breakdown() of an inherited key
-    // collect the tick first (they block). One tick is in flight at a time: begin_tick()
-    // collects the previous one first.
+    // collect the tick first (they block), and in a game with dynamic entity types so do
+    // create_entity(), destroy_entity(), entities_free() and calls that add, rescale or remove
+    // a modifier. One tick is in flight at a time: begin_tick() collects the previous one first.
     void begin_tick();
     bool tick_ready();            // the tick in flight is done (or none is); never blocks
     void end_tick();              // blocks until the tick is done; nothing to do if none is in flight
@@ -607,6 +608,10 @@ public:
     uint32_t entities_free(uint32_t entity);
 
     // ---- modifiers ----
+    // In a game with dynamic entity types, add_modifier(), set_modifier_scale() and
+    // remove_modifier() collect a tick in flight first (they block): rows that die in it
+    // take their instances with them, which these calls must come after on every peer.
+    // The other calls answer as of the last collected tick, plus changes made since.
     ModifierHandle add_modifier(uint32_t bundle, uint32_t entity, uint32_t row, int32_t scale = 1 << 16,
                                 uint32_t duration = 0);
     bool set_modifier_scale(ModifierHandle h, int32_t scale);  // false if the handle is stale

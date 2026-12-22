@@ -4,6 +4,7 @@
 // issues its commands while the previous tick runs (writes, partial writes, inherit-field
 // writes, timed modifiers) gets exactly the state of a host that calls tick() and issues
 // them afterwards: per tick, in tick_result(), modifier totals, saves and the final hash.
+// So does one whose entities die, with their modifiers, in the tick it issues them in.
 // During a tick, tick_result() keeps the last collected tick's results. CI also runs this
 // test under synchronization validation.
 #include <cstdio>
@@ -136,6 +137,66 @@ void results_outlive_new_readbacks(uint32_t device) {
     }
 }
 
+// Rows that die take their modifiers with them when their tick is collected. Modifier calls
+// made while that tick runs must act after that, as they would after tick(): the same
+// instances live on, in the same slots, and a full store refuses the same calls.
+void modifiers_of_rows_that_die(uint32_t device) {
+    WorldBuilder w;
+    const uint32_t realm = w.entity("realm", 4), army = w.entity("army", 32);
+    w.field(realm, "ask", FieldType::Count);
+    w.field(realm, "gold", FieldType::Int);
+    w.field(army, "power", FieldType::Int);
+    w.entity_dynamic(army);
+    w.spawn(army, "realm", "ask");
+    const uint32_t might = w.modifier_key("might", army, FieldType::Int);
+    const uint32_t tax = w.modifier_key("tax", realm, FieldType::Int);
+    const uint32_t boost = w.bundle("boost", {{might, 7}}), levy = w.bundle("levy", {{tax, 3}});
+    w.modifier_capacity(5);  // some calls find it full
+    w.stage("fight", "army",
+            "void main() { FOR_EACH_ARMY(a) { army_power[a] += 1 + army_mod_might(a); "
+            "if ((terni.tick * 7u + a) % 5u == 0u) army_destroy(a); } }");
+    w.stage("recruit", "realm",
+            "void main() { FOR_EACH_REALM(r) { realm_gold[r] += realm_mod_tax(r); realm_ask[r] = (terni.tick + r) % 2u; } }");
+    w.create_rows(realm, 4);
+    w.create_rows(army, 12);
+    const auto game = w.finish();
+    CHECK(game->ok());
+
+    // What each command answered, as numbers: handles, and whether they were found.
+    using Log = std::vector<uint32_t>;
+    const auto commands = [&](GameSim& sim, uint32_t k, std::vector<ModifierHandle>& held, Log& log) {
+        const auto add = [&](uint32_t bundle, uint32_t entity, uint32_t row, uint32_t duration) {
+            held.push_back(sim.add_modifier(bundle, entity, row, fx::ONE, duration));
+            log.push_back(held.back().slot), log.push_back(held.back().version);
+        };
+        if (k % 5 == 3) log.push_back(sim.remove_modifier(held[k * 3 % held.size()]));
+        add(boost, army, k * 5 % 12, 0);  // on a row that may just have died
+        if (k % 4 == 2) add(levy, realm, k % 4, 3);
+        if (k % 3 == 1) log.push_back(sim.set_modifier_scale(held[k * 7 % held.size()], fx::rate(2)));
+    };
+    GameSimOptions o;
+    o.device = int(device);
+    GameSim a(*game, o), b(*game, o);
+    std::vector<ModifierHandle> a_held, b_held;
+    Log a_log, b_log;
+    bool full = false;
+    commands(b, 0, b_held, b_log);
+    b.begin_tick();
+    for (uint32_t k = 0; k < TICKS; ++k) {
+        commands(a, k, a_held, a_log);
+        a.tick();
+        if (k + 1 < TICKS) commands(b, k + 1, b_held, b_log);  // while tick k runs
+        b.end_tick();
+        if (k + 1 < TICKS) b.begin_tick();
+    }
+    for (const ModifierHandle& h : a_held) full |= !h.valid();
+    CHECK(full);  // the store was full at some point, so that is tested too
+    CHECK(a_log == b_log);
+    CHECK(a.modifier_count() == b.modifier_count());
+    CHECK(combine(a.field_hashes()) == combine(b.field_hashes()));
+    CHECK(a.save() == b.save());
+}
+
 int main() {
     const World w = make_world();
     for (const auto& e : w.game->errors) std::printf("  %s\n", e.text().c_str());
@@ -150,6 +211,7 @@ int main() {
         o.device = int(d.index);
 
         results_outlive_new_readbacks(d.index);
+        modifiers_of_rows_that_die(d.index);
 
         // ---- reference: tick() and commands between ticks
         GameSim a(*w.game, o);
@@ -178,6 +240,7 @@ int main() {
             CHECK(b.tick_in_flight() && b.ticks() == k - 1);
             if (k >= 2) same_during &= result(b, b_pop) == pop[k - 2];  // the last collected tick
             commands(b, w, k);  // for tick k, made while tick k-1 runs
+            CHECK(b.tick_in_flight());  // no dynamic entity types: nothing had to wait
             same_mods &= totals(b, w) == mods[k];
             if (k == TICKS / 2) {
                 CHECK(b.save() == a_save);  // collects tick k-1 first

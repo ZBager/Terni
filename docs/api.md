@@ -128,8 +128,8 @@ Runs a `Game` on one device. The `Game` must outlive it. Not thread-safe.
 | `uint32_t entity_count(entity)`, `uint32_t entities_alive(entity)` | Rows in use (one past the highest row ever alive); rows alive |
 | `std::span<const uint32_t> alive_bits(entity)` | A dynamic entity type's alive bits, one per row (row `r` is bit `r % 32` of word `r / 32`), as `entity_alive` sees them; valid until the next create, destroy, tick or load. Never blocks |
 | `uint32_t entities_free(entity)` | Rows `create_entity` would find now: not alive and not resting. Collects a tick in flight |
-| `ModifierHandle add_modifier(bundle, entity, row, scale = fx::ONE, duration = 0)` | Adds an instance; an invalid handle if the store is full |
-| `bool set_modifier_scale(handle, scale)`, `bool remove_modifier(handle)` | False if the handle is stale |
+| `ModifierHandle add_modifier(bundle, entity, row, scale = fx::ONE, duration = 0)` | Adds an instance; an invalid handle if the store is full. Collects a tick in flight if the game has dynamic entity types |
+| `bool set_modifier_scale(handle, scale)`, `bool remove_modifier(handle)` | False if the handle is stale. Collect a tick in flight if the game has dynamic entity types |
 | `bool modifier_alive(handle)`, `size_t modifier_count()` | |
 | `int32_t modifier_own_total(key, entity, row)` | Without inheritance |
 | `int32_t modifier_total(key, entity, row)` | Own plus inherited, from host memory. `entity` is the key's entity type or one it inherits through; the total counts from there up |

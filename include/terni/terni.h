@@ -404,7 +404,10 @@ typedef struct terni_contribution {
     int32_t value;   /* raw, already scaled */
 } terni_contribution;
 
-/* `scale` 65536 is 1; `duration` in ticks, 0 forever. */
+/* In a game with dynamic entity types, the calls that add, replace, rescale or remove
+ * modifiers collect a tick in flight first (they block): rows that die in it take their
+ * modifiers with them.
+ * `scale` 65536 is 1; `duration` in ticks, 0 forever. */
 TERNI_API terni_status terni_add_modifier(terni_world* world, uint32_t bundle, uint32_t entity, uint32_t row,
                                           int32_t scale, uint32_t duration, terni_modifier* modifier);
 /* The same bundle on many rows in one call; `modifiers` (may be NULL) gets one handle per row. */

@@ -1488,6 +1488,13 @@ struct GameSim::Impl {
         in_flight = false;
         after_tick();
     }
+    // For calls that change the modifier store. Rows that die in a tick lose their instances
+    // when it is collected, which frees slots; a call made before that would get another slot,
+    // or lose an instance it should keep, and peers that collect at other moments would differ.
+    // Without dynamic entity types no row dies, and nothing has to wait.
+    void settle_deaths() {
+        if (!dynamics.empty()) settle();
+    }
     // A host write to rows of a field: keep the inherit mirrors in step.
     void mirror_write(uint32_t entity, uint32_t field, uint32_t row, const int32_t* values, size_t n) {
         for (auto& p : parents) {
@@ -2025,10 +2032,17 @@ double GameSim::last_tick_ms() const { return impl_->runner->last_tick_ms(); }
 double GameSim::last_tick_gpu_ms() const { return impl_->runner->last_tick_gpu_ms(); }
 
 ModifierHandle GameSim::add_modifier(uint32_t bundle, uint32_t entity, uint32_t row, int32_t scale, uint32_t duration) {
+    impl_->settle_deaths();
     return impl_->mods.add(bundle, entity, row, scale, duration, impl_->host_now());
 }
-bool GameSim::set_modifier_scale(ModifierHandle h, int32_t scale) { return impl_->mods.set_scale(h, scale); }
-bool GameSim::remove_modifier(ModifierHandle h) { return impl_->mods.remove(h); }
+bool GameSim::set_modifier_scale(ModifierHandle h, int32_t scale) {
+    impl_->settle_deaths();
+    return impl_->mods.set_scale(h, scale);
+}
+bool GameSim::remove_modifier(ModifierHandle h) {
+    impl_->settle_deaths();
+    return impl_->mods.remove(h);
+}
 bool GameSim::modifier_alive(ModifierHandle h) const { return impl_->mods.alive(h); }
 size_t GameSim::modifier_count() const { return impl_->mods.count(); }
 

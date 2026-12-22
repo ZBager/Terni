@@ -5,6 +5,15 @@ the API; changes are listed here.
 
 ## Unreleased
 
+- Fixed: in games with dynamic entity types, modifiers changed between `begin_tick()` and
+  `end_tick()` could give another state than the same calls made after the tick, and so
+  desync lockstep peers that collect their ticks at different moments. When a row died in
+  that tick, its modifiers were removed after the host's changes instead of before them.
+  `add_modifier()`, `set_modifier_scale()`, `remove_modifier()` and the C calls over them
+  now collect the tick first in such games, so they can block. Results change only for
+  hosts that made these calls while a tick ran; they now match those of `tick()`. All
+  peers of a match need this fix. To avoid the wait, make these calls once `tick_ready()`
+  says the tick is done. Games without dynamic entity types are not affected.
 - Vulkan drivers layered on another API, such as MoltenVK on Metal, are listed as devices
   (`VK_KHR_portability_enumeration`), and their devices get `VK_KHR_portability_subset`
   as the specification requires. Nothing changes on Linux or Windows.

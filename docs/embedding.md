@@ -260,6 +260,11 @@ render();                                 // tick_result() still holds the last 
   `move_to_device`, and the
   first `modifier_total` of a key inherited through a ref field (once for each field
   of a key that inherits in several steps).
+- In a game with dynamic entity types, so do `create_entity`, `destroy_entity`,
+  `entities_free`, `add_modifier`, `set_modifier_scale` and `remove_modifier`. Rows that
+  die in the tick take their modifiers with them, and that has to happen before your
+  change on every peer. To keep such calls from waiting, make them once `tick_ready()`
+  says the tick is done, as in the loop above.
 - One tick is in flight at a time: `begin_tick()` collects the previous one first.
 
 ### Waiting for small ticks

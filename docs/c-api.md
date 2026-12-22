@@ -204,6 +204,9 @@ The calls a lockstep game makes ([Embedding](embedding.md#lockstep-multiplayer))
 - `terni_add_modifiers()` adds one bundle to many rows in one call, and
   `terni_replace_modifier()` swaps the instance a game keeps one handle for (a policy, a
   focus) in one call.
+- In a game with dynamic entity types, calls that add, replace, rescale or remove
+  modifiers collect a tick in flight first, as `terni_create_entity()` does
+  ([why](embedding.md#a-tick-that-does-not-block)).
 
 ## A lost device
 

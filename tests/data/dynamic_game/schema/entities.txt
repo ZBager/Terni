@@ -10,3 +10,6 @@ army = {
     home = ref:province
     strength = { type = int  default = 5 }
 }
+modifier_keys = {
+    morale = { applies_to = army  type = int }
+}
