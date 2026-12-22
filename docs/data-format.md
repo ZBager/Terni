@@ -21,6 +21,20 @@ way, holding only the files it changes or adds ([Mods](#mods)).
 Entity, field, define, modifier key, bundle and stage names become GLSL identifiers:
 ASCII letters, digits and `_`, not starting with a digit, `gl_` or `terni`.
 
+Rules see a field as `<entity>_<field>` (all the names are listed in
+[Writing rules](writing-rules.md#what-a-rule-can-use)), so two names that differ in the
+schema can become the same one in a rule. That is an error at the later of the two:
+
+- `a.b_c` and `a_b.c` are both `a_b_c`.
+- Entity types `town` and `Town` both get `TOWN_CAPACITY`: do not tell entity types, or
+  fields with a `size`, apart by upper and lower case alone.
+- `town.pop_buf` clashes with `town.pop`, whose buffer is called `town_pop_buf`.
+
+A define stands alone in the generated code, so it cannot be a word that GLSL reserves,
+such as `float`, `filter`, `input`, `active` or `common`. Entity, field and modifier key
+names can be, as they are only ever part of a longer name: `float.input` is
+`float_input`. An entity type cannot be named `gl`.
+
 ## schema/
 
 ### Entity types

@@ -983,6 +983,7 @@ void small_field(std::ostream& o, const EntityDef& e, const FieldDef& f, uint32_
 
 }  // namespace
 
+// A new kind of global name here goes into check_generated_names() (game_builder.cpp) too.
 std::string generate_prelude(const Game& game, bool widened) {
     std::ostringstream o;
     o.imbue(std::locale::classic());  // never "16,384u": the host may have set a global locale with digit grouping

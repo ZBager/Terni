@@ -7,6 +7,8 @@
 #include <cstddef>
 #include <cstdint>
 #include <stdexcept>
+#include <string_view>
+#include <unordered_map>
 
 #include "terni/game.hpp"
 #include "order_lint.hpp"
@@ -146,9 +148,177 @@ uint64_t most_values(FieldType t) { return uint64_t(UINT32_MAX) * 8 / field_bits
 
 constexpr uint32_t SKIPPED_ROW = 0xFFFFFFFFu;
 
-// Names the prelude generates for a dynamic entity type: <entity>_alive(), ...
-bool reserved_in_dynamic(const std::string& field) {
-    return field == "alive" || field == "alive_bits" || field == "destroy" || field == "generation";
+// Words that cannot name a define or a buffer in a stage: GLSL's keywords, its reserved
+// words and the compiler's macros. Only those that do not compile, so that no working game
+// is refused: GLSL reserves `packed` too, but the compiler takes it as a name.
+const char* const GLSL_WORDS =
+    " active asm atomic_uint attribute bool break buffer bvec2 bvec3 bvec4 case cast centroid class coherent"
+    " common const continue default devicecoherent discard dmat2 dmat2x2 dmat2x3 dmat2x4 dmat3 dmat3x2 dmat3x3"
+    " dmat3x4 dmat4 dmat4x2 dmat4x3 dmat4x4 do double dvec2 dvec3 dvec4 else enum extern external false __FILE__"
+    " filter fixed flat float for fvec2 fvec3 fvec4 GL_core_profile goto half highp hvec2 hvec3 hvec4 if iimage1D"
+    " iimage1DArray iimage2D iimage2DArray iimage2DMS iimage2DMSArray iimage2DRect iimage3D iimageBuffer"
+    " iimageCube iimageCubeArray image1D image1DArray image2D image2DArray image2DMS image2DMSArray image2DRect"
+    " image3D imageBuffer imageCube imageCubeArray in inline inout input int interface invariant isampler1D"
+    " isampler1DArray isampler2D isampler2DArray isampler2DMS isampler2DMSArray isampler2DRect isampler3D"
+    " isamplerBuffer isamplerCube isamplerCubeArray isubpassInput isubpassInputMS itexture1D itexture1DArray"
+    " itexture2D itexture2DArray itexture2DMS itexture2DMSArray itexture3D itextureBuffer itextureCube"
+    " itextureCubeArray ivec2 ivec3 ivec4 layout __LINE__ long lowp mat2 mat2x2 mat2x3 mat2x4 mat3 mat3x2 mat3x3"
+    " mat3x4 mat4 mat4x2 mat4x3 mat4x4 mediump namespace noinline nonprivate noperspective out output partition"
+    " patch precise precision public queuefamilycoherent readonly resource restrict return sample sampler"
+    " sampler1D sampler1DArray sampler1DArrayShadow sampler1DShadow sampler2D sampler2DArray sampler2DArrayShadow"
+    " sampler2DMS sampler2DMSArray sampler2DRect sampler2DRectShadow sampler2DShadow sampler3D sampler3DRect"
+    " samplerBuffer samplerCube samplerCubeArray samplerCubeArrayShadow samplerCubeShadow samplerShadow"
+    " shadercallcoherent shared short sizeof smooth static struct subgroupcoherent subpassInput subpassInputMS"
+    " subroutine superp switch template texture1D texture1DArray texture2D texture2DArray texture2DMS"
+    " texture2DMSArray texture3D textureBuffer textureCube textureCubeArray this true typedef uimage1D"
+    " uimage1DArray uimage2D uimage2DArray uimage2DMS uimage2DMSArray uimage2DRect uimage3D uimageBuffer"
+    " uimageCube uimageCubeArray uint uniform union unsigned usampler1D usampler1DArray usampler2D usampler2DArray"
+    " usampler2DMS usampler2DMSArray usampler2DRect usampler3D usamplerBuffer usamplerCube usamplerCubeArray using"
+    " usubpassInput usubpassInputMS utexture1D utexture1DArray utexture2D utexture2DArray utexture2DMS"
+    " utexture2DMSArray utexture3D utextureBuffer utextureCube utextureCubeArray uvec2 uvec3 uvec4 varying vec2"
+    " vec3 vec4 __VERSION__ void volatile VULKAN while workgroupcoherent writeonly ";
+// Types only in games with small fields, whose stages turn on the 8 and 16-bit extensions.
+const char* const GLSL_SMALL_WORDS =
+    " f16vec2 f16vec3 f16vec4 float16_t i16vec2 i16vec3 i16vec4 i8vec2 i8vec3 i8vec4 int16_t int8_t u16vec2"
+    " u16vec3 u16vec4 u8vec2 u8vec3 u8vec4 uint16_t uint8_t ";
+
+bool glsl_word(const std::string& name, bool small_fields) {
+    const std::string word = " " + name + " ";
+    return std::string_view(GLSL_WORDS).find(word) != std::string_view::npos ||
+           (small_fields && std::string_view(GLSL_SMALL_WORDS).find(word) != std::string_view::npos);
+}
+
+std::string upper(std::string s) {  // as in the prelude: ASCII only
+    for (char& c : s)
+        if (c >= 'a' && c <= 'z') c = static_cast<char>(c - 'a' + 'A');
+    return s;
+}
+
+// Reports names that load but would not compile: every global name that generate_prelude()
+// (game_sim.cpp) makes from the schema, in its order, against the names before it. Keep the
+// two in step. Setters of small fields have their own check in finish().
+void check_generated_names(Game& g) {
+    // Function: takes one uint, as all of these do. Macro: has parameters, so it stands only
+    // where a `(` follows. Block: a buffer's own name, <array>_buf.
+    enum class Kind { Constant, Array, Function, Block, Macro };
+    struct Owner {
+        std::string what;
+        const Location* where;  // null: Terni's GLSL library
+        bool reported = false;
+    };
+    struct Name {
+        Kind kind;
+        size_t owner;
+    };
+    std::vector<Owner> owners{{"Terni's GLSL library", nullptr}};  // then in the order of declaration
+    std::unordered_map<std::string, std::vector<Name>> names;
+
+    const auto report = [&](size_t owner, const std::string& message) {  // the first problem of each is enough
+        if (!owners[owner].reported) g.errors.push_back({*owners[owner].where, owners[owner].what + ": " + message});
+        owners[owner].reported = true;
+    };
+    const auto clash = [](Kind before, Kind now) {
+        if (before == Kind::Macro || now == Kind::Macro)
+            return before == now || before == Kind::Function || now == Kind::Function;
+        return before != Kind::Function || now != Kind::Array;  // the compiler takes an array after a function
+    };
+    const auto add = [&](const std::string& name, Kind kind, size_t owner) {
+        auto& same = names[name];
+        for (const Name& n : same) {
+            if (!clash(n.kind, kind)) continue;
+            size_t first = std::min(n.owner, owner), later = std::max(n.owner, owner);
+            const Location *a = owners[first].where, *b = owners[later].where;
+            if (a && b && a->file == b->file && a->line > b->line) std::swap(first, later);
+            report(later, "rules already have " + name + ", from " + owners[first].what);
+            break;
+        }
+        same.push_back({kind, owner});
+    };
+    const auto buffer = [&](const std::string& array, size_t owner) {
+        add(array, Kind::Array, owner);
+        add(array + "_buf", Kind::Block, owner);
+    };
+
+    // of shaders/terni/, what a schema name can clash with: names with a `_` that are no
+    // functions, and functions of one uint
+    for (const char* n : {"FX_ONE", "TERNI_ORDER_CHECK"}) add(n, Kind::Constant, 0);
+    for (const char* n : {"FOR_EACH", "FOR_EACH_GROUP", "DIV_DEFINE"}) add(n, Kind::Macro, 0);
+    add("qty_from_count", Kind::Function, 0);
+
+    const bool small = g.small_fields();
+    for (const auto& d : g.defines)
+        if (glsl_word(d.name, small)) g.errors.push_back({d.where, "define '" + d.name + "': GLSL reserves this name"});
+
+    // names that are invalid or taken twice are reported where they are declared
+    std::vector<size_t> entity_owner(g.entities.size(), 0);
+    std::vector<std::vector<size_t>> field_owner(g.entities.size());
+    for (size_t i = 0; i < g.entities.size(); ++i) {
+        const EntityDef& e = g.entities[i];
+        field_owner[i].resize(e.fields.size(), 0);
+        if (!valid_identifier(e.name) || g.entity_index(e.name) != int(i)) continue;
+        entity_owner[i] = owners.size();
+        owners.push_back({"entity '" + e.name + "'", &e.where});
+        for (size_t f = 0; f < e.fields.size(); ++f) {
+            if (!valid_identifier(e.fields[f].name) || e.field_index(e.fields[f].name) != int(f)) continue;
+            field_owner[i][f] = owners.size();
+            const std::string& name = e.fields[f].name;
+            owners.push_back({e.dynamic ? "field '" + name + "' of dynamic entity '" + e.name + "'"
+                                        : "field '" + e.name + "." + name + "'",
+                              &e.fields[f].where});
+        }
+    }
+    for (size_t i = 0; i < g.entities.size(); ++i) {
+        const EntityDef& e = g.entities[i];
+        const size_t owner = entity_owner[i];
+        if (owner == 0) continue;
+        if (e.name == "gl") report(owner, "rules would get gl_count, and GLSL reserves names that start with gl_");
+        add(upper(e.name) + "_CAPACITY", Kind::Constant, owner);
+        add("FOR_EACH_" + upper(e.name), Kind::Macro, owner);
+        add("FOR_EACH_" + upper(e.name) + "_GROUP", Kind::Macro, owner);
+        for (size_t f = 0; f < e.fields.size(); ++f) {
+            const std::string name = e.name + "_" + e.fields[f].name;
+            const size_t field = field_owner[i][f];
+            if (field == 0 || e.name == "gl") continue;
+            if (glsl_word(name, small)) report(field, "rules would get " + name + ", a name that GLSL reserves");
+            if (e.fields[f].size > 1) add(upper(name) + "_SIZE", Kind::Constant, field);
+            add(name, is_small(e.fields[f].type) ? Kind::Function : Kind::Array, field);
+            add(name + "_buf", Kind::Block, field);
+        }
+    }
+    for (size_t i = 0; i < g.entities.size(); ++i) {
+        const EntityDef& e = g.entities[i];
+        if (!e.dynamic || entity_owner[i] == 0) continue;
+        buffer(e.name + "_alive_bits", entity_owner[i]);
+        buffer(e.name + "_generation", entity_owner[i]);
+        add(e.name + "_alive", Kind::Function, entity_owner[i]);
+        add(e.name + "_destroy", Kind::Function, entity_owner[i]);
+        // the built-in spawn stages have a variable of this name where they use these fields
+        const auto spawn_uses = [&](size_t entity, int f) {
+            if (f < 0 || g.entities[entity].name + "_" + g.entities[entity].fields[size_t(f)].name != "word_base") return;
+            if (field_owner[entity][size_t(f)] != 0)
+                report(field_owner[entity][size_t(f)], "spawn lines can't use a field that rules get as word_base");
+        };
+        for (const auto& s : e.spawns) {
+            if (s.from_entity >= 0) spawn_uses(size_t(s.from_entity), s.count_index);
+            for (const int f : {s.parent_index, s.ordinal_index})  // small fields are written with word_base_set()
+                if (f >= 0 && !is_small(e.fields[size_t(f)].type)) spawn_uses(i, f);
+        }
+    }
+    const size_t first_key = owners.size();
+    for (const auto& k : g.modifier_keys) owners.push_back({"modifier key '" + k.name + "'", &k.where});
+    for (const bool accessors : {false, true})  // every key's totals come before the first accessor
+        for (size_t k = 0; k < g.modifier_keys.size(); ++k) {
+            const ModifierKeyDef& key = g.modifier_keys[k];
+            if (!valid_identifier(key.name) || g.modifier_key_index(key.name) != int(k)) continue;
+            const auto level = [&](uint32_t entity) {
+                if (entity >= g.entities.size() || entity_owner[entity] == 0) return;
+                const std::string& e = g.entities[entity].name;
+                if (accessors) add(e + "_mod_" + key.name, Kind::Function, first_key + k);
+                else buffer(e + "_modown_" + key.name, first_key + k);
+            };
+            level(key.entity);
+            for (const auto& step : key.inherit_steps) level(step.entity);
+        }
 }
 
 }  // namespace
@@ -493,10 +663,6 @@ std::unique_ptr<Game> WorldBuilder::finish() {
             error(e.spawns[0].where, "spawn: '" + e.name + "' is not a dynamic entity type");
         if (e.dynamic && e.capacity >= DYNAMIC_ROWS_LIMIT)
             error(e.where, "dynamic entity '" + e.name + "': " + DYNAMIC_ROWS_TEXT);
-        for (const auto& f : e.fields)
-            if (e.dynamic && reserved_in_dynamic(f.name))
-                error(f.where, "field '" + f.name + "' of dynamic entity '" + e.name + "': rules already have " + e.name +
-                                   "_" + f.name);
         for (auto& s : e.spawns) {
             const std::string what = "spawn of '" + e.name + "': ";
             s.from_entity = g.entity_index(s.from);
@@ -565,6 +731,7 @@ std::unique_ptr<Game> WorldBuilder::finish() {
         }
         if (!ok) k.inherit_steps.clear();
     }
+    check_generated_names(g);  // needs the spawn lines and inherit chains resolved above
     if (g.modifier_capacity == 0) error({}, "modifier capacity must be positive");
     detail::lint_stage_order(g);  // warnings: stages whose result can depend on thread order
     return std::move(game_);

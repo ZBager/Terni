@@ -233,6 +233,69 @@ int main() {
         CHECK(message.find("undefined_thing") != std::string::npos);
         if (failures) std::printf("  compile message was: %s\n", message.c_str());
     }
+    {  // names that would not compile are errors at the later declaration, and only those are
+        struct Case {
+            const char* schema;
+            const char* error;   // null: the game loads and compiles
+            bool built = false;  // the compiler refuses it too (not checked where glslang crashes on it)
+        };
+        const Case cases[] = {
+            // two fields, one array, whatever their types
+            {"a = { capacity = 4\n b_c = int }\na_b = { capacity = 4\n c = int }", ":4: field 'a_b.c': rules already have a_b_c, from field 'a.b_c'", true},
+            {"a = { capacity = 4\n b_c = int8 }\na_b = { capacity = 4\n c = int8 }", ":4: field 'a_b.c': rules already have a_b_c, from field 'a.b_c'", true},
+            {"a = { capacity = 4\n b = int\n b_buf = int }", ":3: field 'a.b_buf': rules already have a_b_buf, from field 'a.b'", true},
+            {"a = { capacity = 4\n b_buf = int8\n b = int }", ":3: field 'a.b': rules already have a_b_buf, from field 'a.b_buf'"},
+            // upper-case names
+            {"town = { capacity = 4 }\nTown = { capacity = 4 }", ":2: entity 'Town': rules already have TOWN_CAPACITY, from entity 'town'", true},
+            {"a = { capacity = 4 }\na_group = { capacity = 4 }", ":2: entity 'a_group': rules already have FOR_EACH_A_GROUP, from entity 'a'", true},
+            {"a = { capacity = 4\n b = { type = int size = 2 }\n B = { type = int size = 2 } }", ":3: field 'a.B': rules already have A_B_SIZE, from field 'a.b'", true},
+            {"T = { capacity = 4\n B_SIZE = int8\n b = { type = int size = 2 } }", ":3: field 'T.b': rules already have T_B_SIZE, from field 'T.B_SIZE'", true},
+            {"a = { capacity = 4\n b = int\n B = int }", nullptr},
+            // dynamic entity types and modifier keys
+            {"a = { capacity = 4\n b_alive = int }\na_b = { capacity = 4 dynamic = yes }", ":3: entity 'a_b': rules already have a_b_alive, from field 'a.b_alive'", true},
+            {"a = { capacity = 4 dynamic = yes\n generation = int }", ":2: field 'generation' of dynamic entity 'a': rules already have a_generation, from entity 'a'", true},
+            {"a = { capacity = 4\n alive = int }", nullptr},
+            {"a = { capacity = 4\n mod_k = int }\nmodifier_keys = {\n k = { applies_to = a type = int } }", ":4: modifier key 'k': rules already have a_mod_k, from field 'a.mod_k'", true},
+            {"p = { capacity = 4\n modown_k = int }\na = { capacity = 4\n up = ref:p }\nmodifier_keys = {\n k = { applies_to = a type = int inherit = up } }", ":6: modifier key 'k': rules already have p_modown_k, from field 'p.modown_k'", true},
+            // Terni's GLSL library: an array may share a function's name, but not a constant's
+            {"FX = { capacity = 4\n ONE = int }", ":2: field 'FX.ONE': rules already have FX_ONE, from Terni's GLSL library", true},
+            {"qty = { capacity = 4\n from_count = int8 }", ":2: field 'qty.from_count': rules already have qty_from_count, from Terni's GLSL library", true},
+            {"FOR = { capacity = 4\n EACH = int8 }", ":2: field 'FOR.EACH': rules already have FOR_EACH, from Terni's GLSL library", true},
+            {"FOR = { capacity = 4\n EACH = int }\nfx = { capacity = 4\n mul = int\n min = int8 }\nqty = { capacity = 4\n from_count = int }", nullptr},
+            {"word = { capacity = 4\n base = count }\nx = { capacity = 4 dynamic = yes\n spawn = { from = word count = base } }", ":2: field 'word.base': spawn lines can't use a field that rules get as word_base", true},
+            {"word = { capacity = 4\n base = count }\nx = { capacity = 4 dynamic = yes }", nullptr},
+            // reserved words, only where they stand alone
+            {"defines = {\n rate = int\n float = int }", ":3: define 'float': GLSL reserves this name", true},
+            {"defines = {\n filter = int }", ":2: define 'filter': GLSL reserves this name", true},
+            {"defines = {\n int8_t = int }\na = { capacity = 4\n b = int8 }", ":2: define 'int8_t': GLSL reserves this name", true},
+            {"defines = {\n int8_t = int\n packed = int\n FOR_EACH = int\n fx_mul = int\n a_b = int }\na = { capacity = 4\n b = int }", nullptr},
+            {"gl = { capacity = 4 }", ":1: entity 'gl': rules would get gl_count, and GLSL reserves names that start with gl_", true},
+            {"atomic = { capacity = 4\n uint = int }", ":2: field 'atomic.uint': rules would get atomic_uint, a name that GLSL reserves", true},
+            {"float = { capacity = 4\n int = int\n buffer = int8 }\nmodifier_keys = { for = { applies_to = float type = int } }", nullptr},
+        };
+        namespace fs = std::filesystem;
+        const fs::path root = fs::path(TERNI_TEST_BINARY_DIR) / "generated_names", cache = root / "cache";
+        for (const Case& c : cases) {
+            fs::remove_all(root);
+            fs::create_directories(root / "schema");
+            std::ofstream(root / "schema" / "s.txt") << c.schema << "\n";
+            auto g = load_game(root.string());
+            const bool loads = g->ok();
+            if (c.error) CHECK(g->errors.size() == 1 && has_error(*g, std::string("schema/s.txt") + c.error));
+            else CHECK(loads);
+            if (c.error && !c.built) continue;
+            g->errors.clear();
+            std::string message;
+            try {
+                compile_rules(*g, cache.string());
+            } catch (const std::exception& e) {
+                message = e.what();
+            }
+            const bool agrees = message.empty() == (c.error == nullptr);
+            CHECK(agrees);
+            if (!agrees || loads != (c.error == nullptr)) std::printf("  schema:\n%s\n  %s\n", c.schema, message.c_str());
+        }
+    }
     {  // define values must fit their 32-bit type (code-built worlds skip the loader's checks)
         WorldBuilder b;
         b.define("chance", FieldType::Rate);
