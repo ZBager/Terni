@@ -1,0 +1,11 @@
+# Columns that no GPU buffer can hold: errors with a line, not a failed allocation.
+thing = { capacity = 4294967295 x = { type = int size = 4294967295 } }
+town = {
+    capacity = 2
+    pop  = int
+    many = { type = int size = 536870912 }        # 4 GiB, one value too many
+    gold = { type = money64 size = 268435456 }    # the same in 8-byte values
+    tiny = { type = int8 size = 4294967295 }      # 8 GiB in 1-byte values
+    level = { type = int default = 3 }            # still loads, after refused ones
+}
+crowd = { capacity = 4000000000 size = count }

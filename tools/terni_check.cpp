@@ -17,6 +17,7 @@
 #include <cstdio>
 #include <filesystem>
 #include <map>
+#include <memory>
 #include <set>
 #include <string>
 #include <vector>
@@ -119,7 +120,27 @@ int main(int argc, char** argv) {
 
     // ---- loading: errors and warnings with file:line
     std::puts("\nloading");
-    const auto game = load_game(roots);
+    auto verdict = [&] {
+        const bool ready = errors == 0 && (!strict || warnings == 0);
+        std::printf("%s: %d error%s, %d warning%s\n", ready ? "ready" : "NOT READY", errors, errors == 1 ? "" : "s",
+                    warnings, warnings == 1 ? "" : "s");
+        return ready ? 0 : 1;
+    };
+    // Mistakes in the data are in game->errors; what load_game() still throws (no memory, a
+    // folder that cannot be read) must not end the check without a verdict.
+    auto load = [&](const std::vector<std::string>& folders) -> std::unique_ptr<Game> {
+        try {
+            return load_game(folders);
+        } catch (const std::exception& e) {
+            fail(std::string("cannot load the game: ") + e.what());
+            return nullptr;
+        }
+    };
+    const auto game = load(roots);
+    if (!game) {
+        std::puts("");
+        return verdict();
+    }
     for (const auto& e : game->errors) fail(e.text());
     for (const auto& w : game->warnings) warn(w.text());
     std::set<std::string> stages;
@@ -244,17 +265,12 @@ int main(int argc, char** argv) {
     // ---- verdict
     std::puts("");
     if (game->ok()) {
+        const auto base = roots.size() > 1 ? load({roots[0]}) : nullptr;
         std::printf("game checksum %016llx", static_cast<unsigned long long>(game_checksum(*game)));
-        if (roots.size() > 1) {
-            const auto base = load_game(roots[0]);
-            if (base->ok())
-                std::printf(" (the game alone: %016llx; players need the same mods to play together)",
-                            static_cast<unsigned long long>(game_checksum(*base)));
-        }
+        if (base && base->ok())
+            std::printf(" (the game alone: %016llx; players need the same mods to play together)",
+                        static_cast<unsigned long long>(game_checksum(*base)));
         std::puts("");
     }
-    const bool ready = errors == 0 && (!strict || warnings == 0);
-    std::printf("%s: %d error%s, %d warning%s\n", ready ? "ready" : "NOT READY", errors, errors == 1 ? "" : "s", warnings,
-                warnings == 1 ? "" : "s");
-    return ready ? 0 : 1;
+    return verdict();
 }

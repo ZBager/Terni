@@ -54,6 +54,10 @@ A value or default that does not fit a small field is an error.
 `size = N` gives each row N values. `default` is written in the field's own units
 (`default = 50` on a rate means 50.0).
 
+One field may take at most 4 GiB on the GPU: `capacity` times `size` may be up to about 1,073
+million 32-bit values, half as many `money64`, twice or four times as many small ones. A
+larger one is an error. A device may allow less, which is an error when the game starts on it.
+
 ### Dynamic entity types
 
 ```

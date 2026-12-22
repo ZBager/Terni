@@ -135,6 +135,10 @@ void grow(std::vector<int32_t>& col, const FieldDef& f, size_t values) {
         for (size_t v = old; v < values; ++v) set_raw(col, f, v, f.default_raw);
 }
 
+// Values of a type that fit the largest storage buffer Vulkan can describe: its limit
+// maxStorageBufferRange has 32 bits. A device may allow less, which is checked when a GameSim starts.
+uint64_t most_values(FieldType t) { return uint64_t(UINT32_MAX) * 8 / field_bits(t); }
+
 constexpr uint32_t SKIPPED_ROW = 0xFFFFFFFFu;
 
 // Names the prelude generates for a dynamic entity type: <entity>_alive(), ...
@@ -203,8 +207,20 @@ void WorldBuilder::field(uint32_t entity, const std::string& name, FieldType typ
     f.size = size ? size : 1;
     f.default_raw = default_raw;
     f.where = std::move(where);
+    // A refused field keeps its place with an empty column: tables are indexed by field.
     std::vector<int32_t> col;
-    grow(col, f, size_t(e.capacity) * f.size);
+    const std::string room = "capacity " + std::to_string(e.capacity) +
+                             (f.size > 1 ? " with size " + std::to_string(f.size) : std::string());
+    if (const uint64_t values = uint64_t(e.capacity) * f.size; values > most_values(type)) {
+        error(f.where, "field '" + name + "': " + room + " is too large: one field can have at most " +
+                           std::to_string(most_values(type)) + " " + type_name(type) + " values (4 GiB) over all rows");
+    } else {
+        try {
+            grow(col, f, size_t(values));
+        } catch (const std::exception&) {  // bad_alloc, or length_error where size_t has 32 bits
+            error(f.where, "field '" + name + "': not enough memory for " + room);
+        }
+    }
     e.fields.push_back(std::move(f));
     g.tables[entity].columns.push_back(std::move(col));
 }
@@ -392,7 +408,9 @@ void WorldBuilder::set(uint32_t entity, uint32_t row, const std::string& field, 
     }
     if (is_small(fd.type) && !fits(fd.type, raw))
         return error(where, "field '" + field + "': " + detail::misfit_text(fd.type, raw));
-    set_raw(g.tables[entity].columns[size_t(f)], fd, size_t(row) * fd.size + index, raw);
+    auto& column = g.tables[entity].columns[size_t(f)];
+    if (column.empty()) return;  // field() refused its size and said so
+    set_raw(column, fd, size_t(row) * fd.size + index, raw);
 }
 
 uint32_t WorldBuilder::create_rows(uint32_t entity, uint32_t count, Location where) {
@@ -425,8 +443,9 @@ void WorldBuilder::set_rows(uint32_t entity, uint32_t first_row, const std::stri
     if (const size_t bad = detail::first_misfit(fd.type, words.data(), words.size()); bad < words.size())
         return error(where, "field '" + field + "', row " + std::to_string(first_row + bad / per_row) + ": " +
                                 detail::misfit_text(fd.type, words[bad]));
-    std::copy(words.begin(), words.end(),
-              g.tables[entity].columns[size_t(f)].begin() + std::ptrdiff_t(size_t(first_row) * per_row));
+    auto& column = g.tables[entity].columns[size_t(f)];
+    if (column.empty()) return;  // field() refused its size and said so
+    std::copy(words.begin(), words.end(), column.begin() + std::ptrdiff_t(size_t(first_row) * per_row));
 }
 
 void WorldBuilder::add_modifier(uint32_t bundle, uint32_t entity, uint32_t row, int32_t scale, uint32_t duration) {

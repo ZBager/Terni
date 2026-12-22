@@ -1,0 +1,2 @@
+crowd = { size = 5 }
+town = { pop = 7 level = 9 }

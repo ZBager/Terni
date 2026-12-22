@@ -314,6 +314,9 @@ if(TERNI_BUILD_TESTS)
     add_test(NAME mod_check_typo COMMAND terni_check ${_galaxy} ${_mods}/typo_mod --no-run)
     set_tests_properties(mod_check_typo PROPERTIES PASS_REGULAR_EXPRESSION
                          "rules/empire_income.glsl:5: error.*rules/empire_income.glsl is typo_mod/rules/empire_income.glsl.*NOT READY: 1 error")
+    add_test(NAME mod_check_too_large COMMAND terni_check ${CMAKE_CURRENT_SOURCE_DIR}/tests/data/too_large --no-run)
+    set_tests_properties(mod_check_too_large PROPERTIES PASS_REGULAR_EXPRESSION
+                         "schema/world.txt:2: field 'x': capacity 4294967295 with size 4294967295 is too large.*NOT READY: 5 errors")
   endif()
   terni_test(test_modifiers tests/test_modifiers.cpp)
   add_test(NAME modifiers COMMAND test_modifiers)

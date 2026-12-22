@@ -171,6 +171,32 @@ int main() {
         CHECK(has_error(*g, "history/all.txt:7: unknown modifier 'nope'"));
         CHECK(warnings_with(*g, "has no value") == 0);  // 'growth = abc' is an error, not also a warning
     }
+    {  // a column too large for any GPU buffer is an error with a line, and is never allocated
+        auto g = load_game(TERNI_TEST_DATA "/too_large");
+        const std::string file = "schema/world.txt:";
+        CHECK(g->errors.size() == 5);  // and none for the starting values
+        CHECK(has_error(*g, file + "2: field 'x': capacity 4294967295 with size 4294967295 is too large: "
+                                   "one field can have at most 1073741823 int values (4 GiB) over all rows"));
+        CHECK(has_error(*g, file + "6: field 'many': capacity 2 with size 536870912 is too large"));
+        CHECK(has_error(*g, file + "7: field 'gold': capacity 2 with size 268435456 is too large: "
+                                   "one field can have at most 536870911 money64 values"));
+        CHECK(has_error(*g, file + "8: field 'tiny': capacity 2 with size 4294967295 is too large: "
+                                   "one field can have at most 4294967295 int8 values"));
+        CHECK(has_error(*g, file + "11: field 'size': capacity 4000000000 is too large"));
+        const int town = g->entity_index("town");
+        const auto& columns = g->tables.at(size_t(town)).columns;  // still one per field
+        CHECK(columns.size() == 5 && columns[1].empty() && columns[2].empty() && columns[3].empty());
+        CHECK(columns.size() == 5 && columns[0] == std::vector<int32_t>({7, 0}) &&
+              columns[4] == std::vector<int32_t>({9, 3}));
+
+        WorldBuilder b;  // the calls a host makes, on a refused field
+        const uint32_t e = b.entity("crowd", 4000000000u);
+        b.field(e, "size", FieldType::Int);
+        const std::vector<int32_t> words = {1, 2};
+        b.set_rows(e, b.create_rows(e, 2), "size", words);
+        b.set(e, 0, "size", 1);
+        CHECK(b.finish()->errors.size() == 1);
+    }
     {  // a define that is never given a value is 0, with a warning
         WorldBuilder b;
         b.define("given", FieldType::Rate);
