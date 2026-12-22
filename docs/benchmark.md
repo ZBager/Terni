@@ -274,7 +274,7 @@ that table.
 ## Reference results
 
 Each size's default ticks, on five machines with Linux and GCC 16. The first two ran
-`terni_bench 2` on 8 December 2026, with Terni ce26836, NVIDIA driver 620.85.02 and Mesa
+`terni_bench 2` on 8 December 2026, with Terni dc03d1e, NVIDIA driver 620.85.02 and Mesa
 26.3.1. The other three, and the desktop with Windows, ran `terni_bench 1` on 18 and 19
 November with an earlier Terni, NVIDIA driver 620.70 and Mesa 26.2 (RADV, the Intel driver
 and lavapipe). Version 2 ends in the same state as version 1 but stores some fields in 8
