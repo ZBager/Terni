@@ -5,13 +5,12 @@
 
 #include <algorithm>
 #include <filesystem>
-#include <fstream>
 #include <map>
-#include <sstream>
 
 #include "terni/fixed.hpp"
 #include "terni/game.hpp"
 #include "terni/script.hpp"
+#include "read_file.hpp"
 #include "small_fields.hpp"
 #include "utf8_path.hpp"
 
@@ -469,14 +468,8 @@ private:
                 continue;
             }
             std::string source;
-            std::ifstream f(src, std::ios::binary);
-            if (!f) {
-                error(at(d, it), "missing rule source rules/" + name + ".glsl");
-            } else {
-                std::ostringstream ss;
-                ss << f.rdbuf();
-                source = ss.str();
-            }
+            if (!detail::read_file(src, source))
+                error(at(d, it), std::string(found ? "cannot read" : "missing") + " rule source rules/" + name + ".glsl");
             b_.stage(name, fe ? str(fe->scalar) : "", source, clear, at(d, it));
             for (auto& st : g().stages)
                 if (st.name == name && st.source_file.empty()) st.source_file = rel(detail::utf8_string(src));

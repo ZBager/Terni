@@ -39,6 +39,7 @@
 #include "terni/game.hpp"
 #include "device_health.hpp"
 #include "embedded_glsl.hpp"
+#include "read_file.hpp"
 #include "rule_compiler.hpp"
 #include "small_fields.hpp"
 #include "utf8_path.hpp"
@@ -452,11 +453,8 @@ public:
                 }
             return false;
         }
-        std::ifstream f(detail::utf8_path(dir_) / requested, std::ios::binary);
-        if (!f) return false;
-        std::ostringstream ss;
-        ss << f.rdbuf();
-        const std::string text = ss.str();
+        std::string text;
+        if (!detail::read_file(detail::utf8_path(dir_) / requested, text)) return false;
         out.clear();
         for (size_t i = 0; i < text.size(); ++i)  // CRLF -> LF, as the embedded copy and stage sources
             if (text[i] != '\r' || i + 1 == text.size() || text[i + 1] != '\n') out += text[i];

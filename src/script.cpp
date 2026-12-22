@@ -1,10 +1,8 @@
 // SPDX-License-Identifier: LGPL-2.1-only WITH AdditionRef-Terni-linking-exception
 // Copyright (C) 2026 Rafał Zając
 #include "terni/script.hpp"
+#include "read_file.hpp"
 #include "utf8_path.hpp"
-
-#include <fstream>
-#include <sstream>
 
 namespace terni::script {
 
@@ -351,11 +349,9 @@ std::unique_ptr<Document> parse(std::string text, std::string path) {
 }
 
 std::unique_ptr<Document> parse_file(const std::string& path) {
-    std::ifstream f(detail::utf8_path(path), std::ios::binary);
-    if (!f) return nullptr;
-    std::ostringstream ss;
-    ss << f.rdbuf();
-    return parse(std::move(ss).str(), path);
+    std::string text;
+    if (!detail::read_file(detail::utf8_path(path), text)) return nullptr;
+    return parse(std::move(text), path);
 }
 
 }  // namespace terni::script
