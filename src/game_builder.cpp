@@ -106,6 +106,11 @@ namespace {
 // Rows a ref field can refer to.
 uint64_t most_rows(FieldType ref) { return field_bits(ref) < 32 ? (uint64_t(1) << field_bits(ref)) - 1 : UINT32_MAX; }
 
+// A dynamic type's capacity stays under this, so that the spawn stages' sums fit in 32
+// bits: they add up to 256 numbers of at most the capacity (spawn_stage_sources).
+constexpr uint32_t DYNAMIC_ROWS_LIMIT = 1u << 24;
+constexpr const char* DYNAMIC_ROWS_TEXT = "capacity must be under 16,777,216";
+
 // ASCII letters only, whatever the process locale: these names become GLSL identifiers
 // (std::isalpha would accept accented letters under some single-byte locales).
 bool ascii_letter(char c) { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z'); }
@@ -155,6 +160,8 @@ void Game::set_capacity(uint32_t entity, uint32_t rows) {
     if (rows == 0 || rows < t.count)
         throw std::out_of_range("set_capacity: '" + e.name + "' needs room for its " + std::to_string(t.count) +
                                 " rows in use, and at least one");
+    if (e.dynamic && rows >= DYNAMIC_ROWS_LIMIT)
+        throw std::out_of_range("set_capacity: '" + e.name + "' is dynamic: its " + DYNAMIC_ROWS_TEXT);
     for (const auto& other : entities)
         for (const auto& f : other.fields)
             if (f.ref_entity == e.name && rows > most_rows(f.type))
@@ -484,8 +491,8 @@ std::unique_ptr<Game> WorldBuilder::finish() {
     for (auto& e : g.entities) {
         if (!e.spawns.empty() && !e.dynamic)
             error(e.spawns[0].where, "spawn: '" + e.name + "' is not a dynamic entity type");
-        if (e.dynamic && e.capacity >= (1u << 24))  // the spawn stages' sums stay within 32 bits
-            error(e.where, "dynamic entity '" + e.name + "': capacity must be under 16,777,216");
+        if (e.dynamic && e.capacity >= DYNAMIC_ROWS_LIMIT)
+            error(e.where, "dynamic entity '" + e.name + "': " + DYNAMIC_ROWS_TEXT);
         for (const auto& f : e.fields)
             if (e.dynamic && reserved_in_dynamic(f.name))
                 error(f.where, "field '" + f.name + "' of dynamic entity '" + e.name + "': rules already have " + e.name +

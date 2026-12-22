@@ -73,7 +73,7 @@ their world can fill the starting state before creating a `GameSim`.
 | `errors`, `warnings` | `GameDiagnostic`s; `text()` gives `file:line: message` |
 | `ok()` | No errors |
 | `entity_index(name)`, `modifier_key_index(name)`, `bundle_index(name)`, `define_index(name)` | Index by name, or -1 |
-| `void set_capacity(entity, rows)` | Room for `rows` rows, before a `GameSim` starts; new rows get defaults. The rules need no recompiling. Throws for more rows than a small ref to the type can refer to |
+| `void set_capacity(entity, rows)` | Room for `rows` rows, before a `GameSim` starts; new rows get defaults. The rules need no recompiling. Throws for more rows than a small ref to the type can refer to, and for 16,777,216 or more of a dynamic type |
 | `bool small_fields()` | It has small fields (`int8` to `ref16`), which devices without `DeviceInfo::small_fields` store in 32 bits |
 | `int32_t define(name)` | A define's raw value, as rules read it (`D.name`); throws `std::invalid_argument` for an unknown name |
 

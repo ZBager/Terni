@@ -513,7 +513,7 @@ struct RuleSource {
 //   terni_wanted_<e>_<i>  per spawn line: what each asking row wants, at most C
 // Capacities are specialization constants, so the layout is computed in the shaders.
 // Sums of wanted rows saturate at the capacity: more than that is never given out, and
-// with capacities under 2^24 (checked when the world is built) nothing overflows on the way.
+// with capacities under 2^24 (finish() and set_capacity() check) nothing overflows on the way.
 constexpr uint32_t SPAWN_BLOCK = 256;
 const char* const DYNAMIC_OWN[] = {"prev", "cool", "eligible", "scratch"};  // after alive_bits and generation
 

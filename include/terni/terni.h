@@ -233,7 +233,9 @@ TERNI_API terni_status terni_checksum(const terni_world* world, uint64_t* checks
 
 /* ---- before the start: sizes and a generated starting state ---- */
 
-/* Room for `rows` rows (the map size a match picks). Part of the checksum. */
+/* Room for `rows` rows (the map size a match picks). Part of the checksum.
+ * TERNI_INVALID for fewer rows than in use, more than a small ref field to the type can
+ * refer to, or 16,777,216 or more of a dynamic entity type. */
 TERNI_API terni_status terni_set_capacity(terni_world* world, uint32_t entity, uint32_t rows);
 /* Room for this many modifier instances at once. Part of the checksum. */
 TERNI_API terni_status terni_set_modifier_capacity(terni_world* world, uint32_t instances);

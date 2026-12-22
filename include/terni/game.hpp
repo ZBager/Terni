@@ -274,8 +274,9 @@ struct Game {
     // get the fields' defaults; rows past `rows` are dropped. Call before creating a
     // GameSim. Capacities are not part of the compiled rules, so every capacity runs on the
     // same SPIR-V (one cache entry). They are part of game_checksum(): peers must agree.
-    // Throws std::out_of_range for an unknown entity, zero rows, fewer rows than in use, or
-    // more rows than a small ref field to the type can refer to.
+    // Throws std::out_of_range for an unknown entity, zero rows, fewer rows than in use,
+    // more rows than a small ref field to the type can refer to, or 16,777,216 rows or more
+    // of a dynamic entity type.
     void set_capacity(uint32_t entity, uint32_t rows);
     // Whether it has small fields, which devices without DeviceInfo::small_fields store in 32 bits.
     bool small_fields() const;

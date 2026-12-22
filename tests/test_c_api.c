@@ -527,6 +527,8 @@ static void dynamic_entities(void) {
     terni_world* w = loaded(armies);
     const uint32_t army = (uint32_t)terni_find_entity(w, "army"), province = (uint32_t)terni_find_entity(w, "province");
     CHECK(terni_dynamic(w, army) && !terni_dynamic(w, province));
+    CHECK(terni_set_capacity(w, army, 1u << 24) == TERNI_INVALID && contains(terni_last_error(), "under 16,777,216"));
+    CHECK(terni_capacity(w, army) == 16);
     CHECK(start_on(w, -1));
     uint32_t row = 0, free_rows = 0;
     CHECK(terni_create_entity(w, province, &row) == TERNI_INVALID);

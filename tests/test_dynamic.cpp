@@ -789,6 +789,31 @@ void main() {
         CHECK(has(*bad, "offset 4 must be less than every (4)"));
     }
 
+    // set_capacity() keeps the same limit, and a refused call changes nothing
+    {
+        WorldBuilder b;
+        const uint32_t crowd = b.entity("crowd", 16), town = b.entity("town", 16);
+        b.field(crowd, "size", FieldType::Int);
+        b.entity_dynamic(crowd);
+        const auto g = b.finish();
+        CHECK(g->ok());
+        const size_t before = g->tables[crowd].columns[0].size();
+        for (const uint32_t rows : {1u << 24, 1u << 25}) {
+            std::string refused;
+            try {
+                g->set_capacity(crowd, rows);
+            } catch (const std::out_of_range& e) {
+                refused = e.what();
+            }
+            CHECK(refused.find("'crowd' is dynamic: its capacity must be under 16,777,216") != std::string::npos);
+            CHECK(g->entities[crowd].capacity == 16 && g->tables[crowd].columns[0].size() == before);
+        }
+        g->set_capacity(crowd, (1u << 24) - 1);
+        CHECK(g->entities[crowd].capacity == (1u << 24) - 1);
+        g->set_capacity(town, 1u << 24);  // not dynamic: no such limit
+        CHECK(g->entities[town].capacity == 1u << 24);
+    }
+
     // a data folder: `dynamic = yes` and `spawn = { ... }`; every device agrees
     {
         const auto g = load_game(std::string(TERNI_TEST_DATA) + "/dynamic_game");
