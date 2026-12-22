@@ -105,7 +105,7 @@ struct Reader {
     const uint8_t* data;
     size_t size, pos = 0;
     void need(size_t n) const {
-        if (pos + n > size) throw std::runtime_error("save: truncated data");
+        if (n > size - pos) throw std::runtime_error("save: truncated data");
     }
     uint8_t u8() {
         need(1);
@@ -124,17 +124,21 @@ struct Reader {
         return v;
     }
     int32_t i32() { return static_cast<int32_t>(u32()); }
-    std::string str() {
+    // How many elements follow, each at least `min_bytes` long. Checked against what is left
+    // before anyone makes room for them: the content hash does not stop a crafted save.
+    uint32_t count(size_t min_bytes) {
         const uint32_t n = u32();
-        need(n);
+        if (n > (size - pos) / min_bytes) throw std::runtime_error("save: truncated data");
+        return n;
+    }
+    std::string str() {
+        const uint32_t n = count(1);
         std::string s(reinterpret_cast<const char*>(data + pos), n);
         pos += n;
         return s;
     }
     std::vector<int32_t> words() {
-        const uint32_t n = u32();
-        need(size_t(n) * 4);
-        std::vector<int32_t> w(n);
+        std::vector<int32_t> w(count(4));
         for (auto& v : w) v = i32();
         return w;
     }
@@ -177,14 +181,14 @@ struct SavedModifiers {
 
     void read(Reader& r) {
         seq = r.u64();
-        instances.resize(r.u32());
+        instances.resize(r.count(5 * 4 + 1));
         for (Instance& in : instances) {
             in.bundle = r.u32(), in.entity = r.u32(), in.row = r.u32(), in.scale = r.i32(), in.version = r.u32();
             in.alive = r.u8() != 0;
         }
-        free.resize(r.u32());
+        free.resize(r.count(4));
         for (uint32_t& f : free) f = r.u32();
-        due.resize(r.u32());
+        due.resize(r.count(2 * 8 + 2 * 4));
         for (Due& d : due) d.tick = r.u64(), d.seq = r.u64(), d.slot = r.u32(), d.version = r.u32();
     }
 };
@@ -357,11 +361,19 @@ public:
             alive_ += in.alive;
         }
         free_ = saved.free;
-        for (uint32_t s : free_)
-            if (s >= inst_.size() || inst_[s].alive) throw std::runtime_error("save: bad modifier free list");
+        std::vector<bool> listed(inst_.size(), false);  // a slot listed twice would be given out twice
+        for (uint32_t s : free_) {
+            if (s >= inst_.size() || inst_[s].alive || listed[s]) throw std::runtime_error("save: bad modifier free list");
+            listed[s] = true;
+        }
         due_.clear();
         for (const auto& d : saved.due) due_.push_back({d.tick, d.seq, d.slot, d.version});
-        std::make_heap(due_.begin(), due_.end(), std::greater<Due>());
+        // Sequence numbers settle the order of expiries due in one tick, so no two may be equal.
+        // Sorted, soonest first, is a valid heap.
+        std::sort(due_.begin(), due_.end(), [](const Due& a, const Due& b) { return b > a; });
+        for (size_t i = 0; i < due_.size(); ++i)
+            if (due_[i].seq >= seq_ || (i > 0 && !(due_[i] > due_[i - 1])))
+                throw std::runtime_error("save: bad modifier expiry");
         for (Column& c : columns) {
             std::fill(c.totals.begin(), c.totals.end(), 0);
             c.dirty_lo = 0;
@@ -393,7 +405,7 @@ private:
             Column& col = columns[size_t(c)];
             const int32_t contribution = fx::mul(v, in.scale);
             col.totals[in.row] = static_cast<int32_t>(static_cast<uint32_t>(col.totals[in.row]) +
-                                                      static_cast<uint32_t>(sign * contribution));
+                                                      static_cast<uint32_t>(sign) * static_cast<uint32_t>(contribution));
             col.dirty_lo = std::min(col.dirty_lo, in.row);
             col.dirty_hi = std::max(col.dirty_hi, in.row + 1);
         }
@@ -2161,18 +2173,20 @@ SavedState read_save(const std::vector<uint8_t>& data) {
     Reader r = open_save(data, saved.version, saved.checksum);
     saved.now = r.u64();
     if (saved.version == 1) {
-        saved.state_words.resize(r.u32());
+        saved.state_words.resize(r.count(4));
         for (auto& v : saved.state_words) v = r.u32();
-        saved.columns.resize(r.u32());
+        saved.columns.resize(r.count(4 + 4));  // empty name, no words
         for (auto& col : saved.columns) col.name = r.str(), col.words = r.words();
     } else {
         saved.device_tick = r.u32();
-        saved.entities.resize(r.u32());
+        saved.entities.resize(r.count(4 + 4 + 1 + 4));
         for (auto& e : saved.entities) e.name = r.str(), e.capacity = r.u32(), e.dynamic = r.u8() != 0, e.count = r.u32();
-        saved.columns.resize(r.u32());
+        saved.columns.resize(r.count(4 + 1 + 4 + 4 + 4));
         for (auto& col : saved.columns) {
             col.name = r.str(), col.type = r.u8(), col.size = r.u32(), col.ref = r.str();
-            const bool small = col.type <= static_cast<uint8_t>(FieldType::Ref16) && is_small(static_cast<FieldType>(col.type));
+            if (col.type > static_cast<uint8_t>(FieldType::Ref16) && col.type != 255)
+                throw std::runtime_error("save: field '" + col.name + "' has an unknown type");
+            const bool small = col.type != 255 && is_small(static_cast<FieldType>(col.type));
             const uint32_t values = small ? r.u32() : 0;
             col.words = r.words();
             if (!small) continue;
@@ -2181,7 +2195,7 @@ SavedState read_save(const std::vector<uint8_t>& data) {
                 throw std::runtime_error("save: field '" + col.name + "' has the wrong size");
             col.words = detail::unpack_column(type, col.words, values);
         }
-        saved.bundles.resize(r.u32());
+        saved.bundles.resize(r.count(4));
         for (auto& name : saved.bundles) name = r.str();
     }
     saved.mods.read(r);
@@ -2370,6 +2384,9 @@ std::vector<std::string> GameSim::load(const std::vector<uint8_t>& data, SaveMat
                 throw std::runtime_error("save: '" + m.column_names[c] + "' has the wrong size");
             columns[c].assign(m.column_values[c], 0);
             std::copy_n(col->words.begin(), std::min(col->words.size(), columns[c].size()), columns[c].begin());
+            const bool row_bits = carries_state && info.own != "generation";
+            if (row_bits && def.capacity % 32 != 0 && uint32_t(columns[c].back()) >> (def.capacity % 32) != 0)
+                throw std::runtime_error("save: '" + m.column_names[c] + "' has rows past the capacity");
             continue;
         }
         const FieldDef& f = def.fields[size_t(info.field)];
@@ -2379,7 +2396,8 @@ std::vector<std::string> GameSim::load(const std::vector<uint8_t>& data, SaveMat
                                      (col->ref.empty() ? "" : ":" + col->ref) + " and is " + type_name(f.type) +
                                      (f.ref_entity.empty() ? "" : ":" + f.ref_entity) + " now; the game must convert it");
         const uint64_t old_row = uint64_t(col->size) * f.words(), new_row = uint64_t(f.size) * f.words();
-        if (col->size == 0 || col->words.size() != old_row * old->capacity)
+        // divided, since the product of a crafted size and capacity can pass 2^64
+        if (col->size == 0 || col->words.size() % old_row != 0 || col->words.size() / old_row != old->capacity)
             throw std::runtime_error("save: field '" + m.column_names[c] + "' has the wrong size");
         columns[c] = m.default_column(c);  // values the save has no room for keep their default
         const uint64_t rows = std::min(old->capacity, def.capacity), keep = std::min(old_row, new_row);

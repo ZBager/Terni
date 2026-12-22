@@ -449,7 +449,9 @@ A save holds the tick, the counts, every field and the modifier store (instances
 slots, pending expiries). It is binary and versioned, and carries the game checksum
 and a content hash. A truncated or damaged file, or a save from a different game or
 mod, is refused, and the simulation is left as it was; a save from an earlier version
-of your game can still be loaded by name (below). Loading continues
+of your game can still be loaded by name (below). The hash finds damage, not tampering:
+anyone can compute it. A crafted save cannot make `load()` use memory out of proportion to
+its size, but the values in it are whatever its author chose. Loading continues
 bit-identically on any device. Store your own state (match settings, player names) next
 to it.
 

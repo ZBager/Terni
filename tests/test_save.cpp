@@ -4,9 +4,16 @@
 // surviving modifier handles, and rejection of foreign / corrupt saves. A patched game
 // loads an old save by name (SaveMatch::ByName): fields, entity types and bundles that
 // were added, removed or resized, on every device alike; what cannot be fitted is
-// refused. Saves of format 1 still load into their own game.
+// refused. Saves of format 1 still load into their own game. Crafted saves, whose content
+// hash is right, are refused without large allocations.
+#include <algorithm>
+#include <atomic>
 #include <cstdio>
+#include <cstdlib>
 #include <functional>
+#include <map>
+#include <new>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -15,6 +22,24 @@
 #include "terni/vk_context.hpp"
 
 using namespace terni;
+
+// The whole program allocates through here, so that a test can cap what a call may take:
+// past the budget an allocation fails, which is not the std::runtime_error of a bad save.
+static std::atomic<bool> capped{false};
+static std::atomic<size_t> budget{0};
+static void (*volatile release)(void*) = std::free;  // called so, GCC does not take the pair for a mismatch
+void* operator new(size_t n) {
+    if (capped) {
+        size_t left = budget;
+        do {
+            if (n > left) throw std::bad_alloc();
+        } while (!budget.compare_exchange_weak(left, left - n));
+    }
+    if (void* p = std::malloc(n ? n : 1)) return p;
+    throw std::bad_alloc();
+}
+void operator delete(void* p) noexcept { release(p); }
+void operator delete(void* p, size_t) noexcept { release(p); }
 
 static int failures = 0;
 #define CHECK(cond)                                                       \
@@ -151,6 +176,180 @@ static bool throws_with(const std::function<void()>& f, const std::string& text)
     }
     std::printf("  no exception (expected '%s')\n", text.c_str());
     return false;
+}
+
+// Where a save of any format holds its counts and the values the tests below change.
+struct SaveMap {
+    struct Count {
+        std::string what;
+        size_t at;
+    };
+    std::vector<Count> counts;
+    std::map<std::string, size_t> at;  // "entity town" (capacity), "type a.b", "size a.b", "words a.b", ...
+};
+static uint32_t get32(const std::vector<uint8_t>& s, size_t at) {
+    uint32_t v = 0;
+    for (int i = 0; i < 4; ++i) v |= uint32_t(s[at + size_t(i)]) << (8 * i);
+    return v;
+}
+static SaveMap map_save(const std::vector<uint8_t>& s) {
+    SaveMap map;
+    size_t at = 8;
+    auto u32 = [&] { return at += 4, get32(s, at - 4); };
+    auto count = [&](const std::string& what) { return map.counts.push_back({what, at}), u32(); };
+    auto str = [&](const std::string& what) {
+        const uint32_t n = count(what);
+        at += n;
+        return std::string(s.begin() + std::ptrdiff_t(at - n), s.begin() + std::ptrdiff_t(at));
+    };
+    const uint32_t version = u32();
+    at += 16;  // checksum, completed ticks
+    if (version == 1) {
+        at += size_t(count("state words")) * 4;
+    } else {
+        at += 4;  // device tick
+        for (uint32_t e = 0, n = count("entity types"); e < n; ++e) {
+            const std::string name = str("entity name");
+            map.at["entity " + name] = at;
+            at += 9;  // capacity, dynamic, rows in use
+        }
+    }
+    for (uint32_t c = 0, n = count("columns"); c < n; ++c) {
+        const std::string name = str("column name");
+        if (version != 1) {
+            const uint8_t type = s[at];
+            map.at["type " + name] = at, map.at["size " + name] = at + 1;
+            at += 5;
+            str("ref");
+            if (type != 255 && is_small(static_cast<FieldType>(type))) count("values of " + name);
+        }
+        const uint32_t words = count("words of " + name);
+        map.at["words " + name] = at;
+        at += size_t(words) * 4;
+    }
+    if (version != 1)
+        for (uint32_t b = 0, n = count("bundles"); b < n; ++b) str("bundle name");
+    map.at["sequence"] = at, at += 8;
+    at += size_t(count("modifier instances")) * 21;
+    const uint32_t free = count("free slots");
+    map.at["free slots"] = at, at += size_t(free) * 4;
+    const uint32_t due = count("expiries");
+    map.at["expiries"] = at, at += size_t(due) * 24;
+    CHECK(at == s.size() - 8);
+    return map;
+}
+static std::vector<uint8_t> with32(std::vector<uint8_t> s, size_t at, uint32_t v) {
+    for (int i = 0; i < 4; ++i) s[at + size_t(i)] = uint8_t(v >> (8 * i));
+    return s;
+}
+static std::vector<uint8_t> rehashed(std::vector<uint8_t> s) {
+    uint64_t h = 0xcbf29ce484222325ull;
+    for (size_t i = 0; i + 8 < s.size(); ++i) h = (h ^ s[i]) * 0x100000001b3ull;
+    for (int i = 0; i < 8; ++i) s[s.size() - 8 + size_t(i)] = uint8_t(h >> (8 * i));
+    return s;
+}
+// Refused as a bad save, having allocated little.
+static bool refused(const std::function<void()>& f, const std::string& text = "save:") {
+    budget = size_t(8) << 20;
+    capped = true;
+    std::string got = "no exception";
+    bool ok = false;
+    try {
+        f();
+    } catch (const std::runtime_error& e) {
+        capped = false;
+        got = e.what();
+        ok = got.find(text) != std::string::npos;
+    } catch (const std::bad_alloc&) {
+        capped = false;
+        got = "too much memory";
+    }
+    capped = false;
+    if (!ok) std::printf("  %s (expected '%s')\n", got.c_str(), text.c_str());
+    return ok;
+}
+
+// Small fields (format 3), money64, a dynamic entity type and modifiers.
+static std::unique_ptr<Game> bank_world() {
+    WorldBuilder b;
+    const uint32_t bank = b.entity("bank", 2);
+    b.field(bank, "gold", FieldType::Money64);
+    const uint32_t cart = b.entity("cart", 40);
+    b.entity_dynamic(cart);
+    b.field(cart, "load", FieldType::Count8);
+    b.field(cart, "wear", FieldType::Int16, "", 3);
+    b.field(cart, "home", FieldType::Ref8, "bank");
+    b.bundle("boom", {{b.modifier_key("growth", bank, FieldType::Rate), fx::rate(1, 10)}});
+    b.stage("haul", "cart", "void main() { FOR_EACH_CART(c) { cart_load_set(c, cart_load(c) + 1u); } }");
+    b.create(bank);
+    for (int c = 0; c < 3; ++c) b.create(cart);
+    auto g = b.finish();
+    for (const auto& e : g->errors) std::printf("  %s\n", e.text().c_str());
+    return g;
+}
+
+static void test_crafted_saves(uint32_t device) {
+    // the smallest: 2^26 entity types in 44 bytes
+    std::vector<uint8_t> tiny(44, 0);
+    std::copy_n("TERNISAV", 8, tiny.begin());
+    tiny = rehashed(with32(with32(tiny, 8, 2), 32, 1u << 26));
+    CHECK(refused([&] { save_snapshot(tiny); }, "truncated"));
+
+    const auto towns = town_world(0), banks = bank_world();
+    CHECK(towns->ok() && banks->ok());
+    GameSim town_sim(*towns, device), bank_sim(*banks, device);
+    for (GameSim* sim : {&town_sim, &bank_sim}) {
+        const ModifierHandle first = sim->add_modifier(0, 0, 0), second = sim->add_modifier(0, 0, 1);
+        sim->add_modifier(0, 0, 0, fx::ONE, 5);
+        sim->add_modifier(0, 0, 1, fx::ONE, 9);
+        CHECK(sim->remove_modifier(first) && sim->remove_modifier(second));
+        for (int t = 0; t < 2; ++t) sim->tick();
+    }
+    const std::vector<uint8_t> v2 = town_sim.save(), v3 = bank_sim.save(), v1 = as_format_1(v2);
+    CHECK(get32(v1, 8) == 1 && get32(v2, 8) == 2 && get32(v3, 8) == 3);
+
+    // every count in every format, claiming more than the save holds
+    for (const auto* save : {&v1, &v2, &v3}) {
+        GameSim& sim = save == &v3 ? bank_sim : town_sim;
+        const uint64_t before = state_hash(sim);
+        const SaveMap map = map_save(*save);
+        CHECK(rehashed(*save) == *save);
+        for (const auto& count : map.counts)
+            for (uint32_t claim : {1u << 24, 1u << 26, 1u << 31, UINT32_MAX}) {
+                const std::vector<uint8_t> bad = rehashed(with32(*save, count.at, claim));
+                if (refused([&] { save_snapshot(bad); }) && refused([&] { sim.load(bad); })) continue;
+                std::printf("FAIL format %u: %s = %u\n", get32(*save, 8), count.what.c_str(), claim);
+                ++failures;
+            }
+        CHECK(state_hash(sim) == before && sim.ticks() == 2);
+        CHECK(sim.load(*save).empty() && state_hash(sim) == before);
+        CHECK(sim.save() == (save == &v1 ? v2 : *save));
+    }
+
+    // values no simulation writes
+    const SaveMap map = map_save(v3);
+    const uint64_t before = state_hash(bank_sim);
+    auto load = [&](const std::vector<uint8_t>& s, SaveMatch match = SaveMatch::SameGame) {
+        return [&bank_sim, bad = rehashed(s), match] { bank_sim.load(bad, match); };
+    };
+    std::vector<uint8_t> bad = v3;
+    bad[map.at.at("type bank.gold")] = 77;
+    CHECK(refused(load(bad), "unknown type"));
+    CHECK(refused([&] { save_snapshot(rehashed(bad)); }, "unknown type"));
+    CHECK(refused(load(with32(v3, map.at.at("size bank.gold"), 0)), "wrong size"));
+    const size_t free = map.at.at("free slots"), due = map.at.at("expiries");
+    CHECK(refused(load(with32(v3, free + 4, get32(v3, free))), "free list"));
+    CHECK(refused(load(with32(v3, due + 24 + 8, UINT32_MAX)), "expiry"));  // a sequence number not given out yet
+    bad = v3;
+    std::copy_n(v3.begin() + std::ptrdiff_t(due), 24, bad.begin() + std::ptrdiff_t(due + 24));  // the same one twice
+    CHECK(refused(load(bad), "expiry"));
+    for (const char* bits : {"alive_bits", "terni_prev", "terni_cool"})  // cart 40, of 40
+        CHECK(refused(load(with32(v3, map.at.at(std::string("words cart.") + bits) + 4, 1u << 8)), "past the capacity"));
+    // values per row and a capacity whose product is 2^64 + 4, for the 4 words there are
+    bad = with32(with32(v3, map.at.at("size bank.gold"), 2147549185u), map.at.at("entity bank"), 4294836226u);
+    bad[12] ^= 1;  // another game's checksum
+    CHECK(refused(load(bad, SaveMatch::ByName), "wrong size"));
+    CHECK(state_hash(bank_sim) == before && bank_sim.ticks() == 2);
 }
 
 int main() {
@@ -343,6 +542,8 @@ int main() {
             CHECK(state_hash(d) == before && d.ticks() == 1);
         }
     }
+
+    test_crafted_saves(devices[0]);
 
     std::printf("test_save: %s (%zu device(s))\n", failures == 0 ? "PASS" : "FAIL", devices.size());
     return failures == 0 ? 0 : 1;
