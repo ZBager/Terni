@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: LGPL-2.1-only WITH AdditionRef-Terni-linking-exception
 # Copyright (C) 2026 Rafał Zając
 cmake_minimum_required(VERSION 3.21)
-project(Terni VERSION 0.1.0 LANGUAGES CXX)
+project(Terni VERSION 0.2.0 LANGUAGES CXX)
 
 # Terni can be the top-level project (development: tools + tests) or embedded in a
 # host with add_subdirectory()/FetchContent (then only the library is built):

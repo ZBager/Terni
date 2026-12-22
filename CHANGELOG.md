@@ -3,9 +3,34 @@
 Terni follows semantic versioning from 1.0. Before 1.0, any minor version may change
 the API; changes are listed here.
 
-## Unreleased
+## 0.2.0 (2026-12-22)
 
-- Fixed: in games with dynamic entity types, modifiers changed between `begin_tick()` and
+Better random numbers, a fixed desync, and saves and mods from other people handled safely.
+Results differ from 0.1.0, so all peers of a match must run 0.2.
+
+### Breaking
+
+- **`rng_roll()` (GLSL) and `terni::rng::roll()` (C++) return other values**, so the results
+  of every game that uses them change. The old hash summed its inputs, so in worlds with
+  about a million rows whole patterns of rolls came back, shifted by some rows and ticks;
+  now entity, tick and salt are mixed one after another. What to do:
+  - Refuse a match between peers with different minor versions of Terni. `game_checksum()`
+    does not cover this change, so compare Terni's version as well.
+  - Play replays recorded with 0.1 with 0.1. Saves from 0.1 still load, but continue with
+    other rolls than 0.1 would have given.
+  - Update the state hashes your tests pin, and ship a new SPIR-V cache if you ship one.
+- **`WorldBuilder::set()` and the default in `WorldBuilder::field()` report a value that does
+  not fit a 32-bit field** as an error; before, they silently kept its low 32 bits
+  (5,000,000,000 in an `int` became 705,032,704). What to do if a world now reports "does
+  not fit": pass the number the field should hold, `0xFFFFFFFF` instead of -1 in a `count`,
+  and `int32_t(x)` for a `uint32_t` that holds the bits of a negative `int`. `NO_ROW` and -1
+  both still mean no row in a ref, and money64 is not affected. In data folders, a ref
+  default below -1 is now an error too.
+- The benchmark is now `terni_bench 3`; its results do not compare with earlier versions.
+
+### Fixed
+
+- In games with dynamic entity types, modifiers changed between `begin_tick()` and
   `end_tick()` could give another state than the same calls made after the tick, and so
   desync lockstep peers that collect their ticks at different moments. When a row died in
   that tick, its modifiers were removed after the host's changes instead of before them.
@@ -14,28 +39,31 @@ the API; changes are listed here.
   hosts that made these calls while a tick ran; they now match those of `tick()`. All
   peers of a match need this fix. To avoid the wait, make these calls once `tick_ready()`
   says the tick is done. Games without dynamic entity types are not affected.
-- Fixed: a crafted save with a valid content hash could make `GameSim::load()` and
+- A crafted save with a valid content hash could make `GameSim::load()` and
   `save_snapshot()` use gigabytes of memory, or make a load by name read out of bounds.
   Counts are checked against the size of the file, and saves with unknown field types, a
   broken modifier free list or expiries, or alive rows past the capacity are refused.
   Valid saves load as before.
-- Fixed: a very large `capacity` or `size` in a data folder made `load_game()` throw and
+- A very large `capacity` or `size` in a data folder made `load_game()` throw and
   `terni_check` abort. A field that would take more than 4 GiB on the GPU is now an error
   with file and line that names the limit. `terni_check` ends with NOT READY if loading
   fails in any other way.
-- Fixed: a game file that could be read only in part (too little memory, a failing disk)
+- A game file that could be read only in part (too little memory, a failing disk)
   loaded as if it ended there. It is now an error.
-- Fixed: names that load but cannot compile are errors at their line in the schema, instead
+- Names that load but cannot compile are errors at their line in the schema, instead
   of shader compile errors in generated code or a crash in the compiler: names that become
   the same one in rules (`a.b_c` and `a_b.c`, entity types `town` and `Town`), and defines
   named like a word that GLSL reserves (`float`, `filter`, `input`). Games that compiled
   before still load.
-- Fixed: a `GameSim` that fails to start (a buffer too large for the device, not enough
+- A `GameSim` that fails to start (a buffer too large for the device, not enough
   memory, a lost device) leaves no Vulkan objects behind, so a host can go on to try
   another device. Buffer sizes are checked before anything is allocated.
-- Fixed: `Game::set_capacity()` and `terni_set_capacity()` refuse 16,777,216 rows or more
+- `Game::set_capacity()` and `terni_set_capacity()` refuse 16,777,216 rows or more
   for a dynamic entity type, as building the world already did.
-- Fixed: `tick_checked()` could crash when called again after it ran out of memory.
+- `tick_checked()` could crash when called again after it ran out of memory.
+
+### Changed
+
 - Vulkan drivers layered on another API, such as MoltenVK on Metal, are listed as devices
   (`VK_KHR_portability_enumeration`), and their devices get `VK_KHR_portability_subset`
   as the specification requires. Nothing changes on Linux or Windows.

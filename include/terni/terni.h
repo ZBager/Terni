@@ -90,7 +90,7 @@ typedef struct terni_world terni_world;
 /* ---- the library ---- */
 
 TERNI_API uint32_t terni_abi_version(void);
-TERNI_API const char* terni_version(void); /* "0.1.0" */
+TERNI_API const char* terni_version(void); /* "0.2.0" */
 /* What the last failed call on this thread did wrong; "" if none. Valid until the next
  * call on this thread. */
 TERNI_API const char* terni_last_error(void);

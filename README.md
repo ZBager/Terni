@@ -55,7 +55,7 @@ game loads, so mods can change the rules themselves, not only the numbers.
 
 ## Status
 
-Terni is **pre-1.0 (0.1.0)**: the core is tested and has been used by several games
+Terni is **pre-1.0 (0.2.0)**: the core is tested and has been used by several games
 in development, but the API can still change between minor versions
 ([Releases and compatibility](docs/releases.md)).
 
