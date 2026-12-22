@@ -12,7 +12,9 @@ uint hash32(uint x) {
 }
 
 uint rng_roll(uint entity, uint tick, uint salt) {
-    return hash32(entity * 0x9E3779B9u + tick * 0x85EBCA6Bu + salt * 0xC2B2AE35u + 0x2545F491u);
+    uint tick_key = hash32(tick + 0x2545F491u);
+    uint salt_key = hash32(salt ^ tick_key);
+    return hash32(hash32(entity + tick_key) + salt_key);
 }
 
 // true with probability p (a rate 0..1)

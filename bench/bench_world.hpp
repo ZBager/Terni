@@ -19,7 +19,7 @@ namespace terni::bench {
 
 // Changes whenever the world, its rules or the host's events change: results are
 // comparable only within one version (and one size).
-constexpr uint32_t BENCH_VERSION = 2;
+constexpr uint32_t BENCH_VERSION = 3;
 
 constexpr uint32_t GOODS = 8;
 

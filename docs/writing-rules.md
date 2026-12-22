@@ -142,7 +142,8 @@ if (rng_below(rng_roll(p, terni.tick, 1u), D.unrest_chance)) { ... }   // true w
 
 `rng_roll(entity, tick, salt)` gives 32 random bits; use a different `salt` for each
 independent roll in the same tick. `rng_below(roll, p)` is true with probability `p`
-(a rate from 0 to 1).
+(a rate from 0 to 1). The three inputs are mixed one after another, so any values will do,
+and a pattern of rolls over many rows does not come back at other rows, ticks or salts.
 
 ## Sums over many entities
 

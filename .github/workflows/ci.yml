@@ -25,7 +25,7 @@ concurrency:
 env:
   # State hash of examples/mini_galaxy after 200 ticks. Update it when the example's
   # schema, history or rules change (and the pinned values in tests/test_portable_text.cpp).
-  MINI_GALAXY_HASH: ad93f051a2965dfb
+  MINI_GALAXY_HASH: 1c6fac1b98a2536f
   VULKAN_SDK_VERSION: 1.4.363.1
 
 jobs:

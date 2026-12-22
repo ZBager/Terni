@@ -43,7 +43,7 @@ int main() {
         o[2] = fx::clamp(a[i], -1000000, 1000000);
         o[3] = fx::to_agg(a[i]);
         o[4] = static_cast<int32_t>(rng::hash32(static_cast<uint32_t>(a[i])));
-        const uint32_t roll = rng::roll(i, static_cast<uint32_t>(b[i]), 7);
+        const uint32_t roll = rng::roll(i, static_cast<uint32_t>(b[i]), static_cast<uint32_t>(a[i]));
         o[5] = static_cast<int32_t>(roll);
         o[6] = rng::below(roll, b[i] & 0xFFFF) ? 1 : 0;
         // int64 (hi = b, lo = a) + sign-extended delta, in wrapping uint64 math

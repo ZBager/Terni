@@ -99,7 +99,7 @@ reforms). With every tick, every pop comes back to system memory, as a host that
 a copy of the whole world would want; `--readback ui` brings back only two fields, as a
 game's map and interface would read.
 
-The world has a version, printed as `terni_bench 2`. When the world, its rules or the
+The world has a version, printed as `terni_bench 3`. When the world, its rules or the
 host's events change, the version goes up. Compare results only between runs with the
 same version and size.
 
@@ -279,6 +279,8 @@ Each size's default ticks, on five machines with Linux and GCC 16. The first two
 November with an earlier Terni, NVIDIA driver 620.70 and Mesa 26.2 (RADV, the Intel driver
 and lavapipe). Version 2 ends in the same state as version 1 but stores some fields in 8
 and 16 bits, so its times are lower on most GPUs: compare times only within one version.
+Version 3, the current one, rolls other random numbers, so its runs end in other states than
+the ones below; it has no reference results yet.
 The charts above show both.
 
 - **RTX 4050 laptop**: Ryzen 5 7640HS (6 cores, 12 threads), Radeon 760M integrated GPU,

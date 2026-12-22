@@ -24,8 +24,15 @@ constexpr uint32_t hash32(uint32_t x) {
 
 // One roll per (entity, tick, salt). Use a different salt per rule so rules
 // don't share rolls.
+//
+// Tick and salt become two keys, and the entity is mixed between them. A plain sum of the
+// three, or one 32-bit key for tick and salt, would bring whole patterns of rolls back at
+// other rows and ticks (test_fixed looks for them). The keys are the same for all rows of a
+// stage, so compilers can work them out once.
 constexpr uint32_t roll(uint32_t entity, uint32_t tick, uint32_t salt = 0) {
-    return hash32(entity * 0x9E3779B9u + tick * 0x85EBCA6Bu + salt * 0xC2B2AE35u + 0x2545F491u);
+    const uint32_t tick_key = hash32(tick + 0x2545F491u);
+    const uint32_t salt_key = hash32(salt ^ tick_key);
+    return hash32(hash32(entity + tick_key) + salt_key);
 }
 
 // true with probability p (a rate 0..1).

@@ -65,8 +65,9 @@ int main() {
                 most_alive = std::max(most_alive, sim.entities_alive(ARMY));
                 for (uint32_t a = 0; a < sim.entity_count(ARMY); ++a) born = std::max(born, sim.entity_generation(ARMY, a));
             }
-            // the test is only worth something if armies came and went
-            if (problem.empty() && (born < 2 || sim.entities_alive(ARMY) == sim.entity_count(ARMY)))
+            // the test is only worth something if armies came and went: a row created twice was
+            // destroyed in between (how many are alive after the last tick is chance)
+            if (problem.empty() && born < 2)
                 problem = "no army row was destroyed and reused; the world needs more churn";
             std::printf("[%u] %-45s %-13s %s (armies alive at most %u, highest generation %u)\n", dev.index,
                         dev.name.c_str(), form.name, problem.empty() ? "identical" : problem.c_str(), most_alive, born);
