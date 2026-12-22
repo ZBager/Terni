@@ -14,6 +14,28 @@ the API; changes are listed here.
   hosts that made these calls while a tick ran; they now match those of `tick()`. All
   peers of a match need this fix. To avoid the wait, make these calls once `tick_ready()`
   says the tick is done. Games without dynamic entity types are not affected.
+- Fixed: a crafted save with a valid content hash could make `GameSim::load()` and
+  `save_snapshot()` use gigabytes of memory, or make a load by name read out of bounds.
+  Counts are checked against the size of the file, and saves with unknown field types, a
+  broken modifier free list or expiries, or alive rows past the capacity are refused.
+  Valid saves load as before.
+- Fixed: a very large `capacity` or `size` in a data folder made `load_game()` throw and
+  `terni_check` abort. A field that would take more than 4 GiB on the GPU is now an error
+  with file and line that names the limit. `terni_check` ends with NOT READY if loading
+  fails in any other way.
+- Fixed: a game file that could be read only in part (too little memory, a failing disk)
+  loaded as if it ended there. It is now an error.
+- Fixed: names that load but cannot compile are errors at their line in the schema, instead
+  of shader compile errors in generated code or a crash in the compiler: names that become
+  the same one in rules (`a.b_c` and `a_b.c`, entity types `town` and `Town`), and defines
+  named like a word that GLSL reserves (`float`, `filter`, `input`). Games that compiled
+  before still load.
+- Fixed: a `GameSim` that fails to start (a buffer too large for the device, not enough
+  memory, a lost device) leaves no Vulkan objects behind, so a host can go on to try
+  another device. Buffer sizes are checked before anything is allocated.
+- Fixed: `Game::set_capacity()` and `terni_set_capacity()` refuse 16,777,216 rows or more
+  for a dynamic entity type, as building the world already did.
+- Fixed: `tick_checked()` could crash when called again after it ran out of memory.
 - Vulkan drivers layered on another API, such as MoltenVK on Metal, are listed as devices
   (`VK_KHR_portability_enumeration`), and their devices get `VK_KHR_portability_subset`
   as the specification requires. Nothing changes on Linux or Windows.
