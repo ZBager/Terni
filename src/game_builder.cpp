@@ -373,7 +373,7 @@ void WorldBuilder::field(uint32_t entity, const std::string& name, FieldType typ
     if (!valid_identifier(name)) error(where, "invalid field name '" + name + "'");
     if (e.field(name)) error(where, "field '" + name + "' defined twice");
     if (size == 0) error(where, "size must be a positive integer");
-    if (is_small(type) && !fits(type, default_raw)) {
+    if (!fits(type, default_raw)) {
         error(where, "field '" + name + "': default " + detail::misfit_text(type, default_raw));
         default_raw = 0;
     }
@@ -583,7 +583,7 @@ void WorldBuilder::set(uint32_t entity, uint32_t row, const std::string& field, 
         error(where, "index out of range for field '" + field + "'");
         return;
     }
-    if (is_small(fd.type) && !fits(fd.type, raw))
+    if (!fits(fd.type, raw))
         return error(where, "field '" + field + "': " + detail::misfit_text(fd.type, raw));
     auto& column = g.tables[entity].columns[size_t(f)];
     if (column.empty()) return;  // field() refused its size and said so

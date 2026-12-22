@@ -29,7 +29,7 @@ Describes a world in code. Every call validates; problems are collected in
 | Call | Does |
 | --- | --- |
 | `uint32_t entity(name, capacity)` | Adds an entity type; returns its index |
-| `void field(entity, name, type, ref_entity = "", size = 1, default_raw = 0)` | Adds a field |
+| `void field(entity, name, type, ref_entity = "", size = 1, default_raw = 0)` | Adds a field; a new row holds `default_raw`, in the range `set()` takes |
 | `void entity_dynamic(entity)` | Rows of the entity type are created and destroyed during play |
 | `void spawn(entity, from_entity, count_field, parent_field = "")` | Rules ask for new rows of the dynamic `entity` through a `Count` field of `from_entity`; `parent_field` of the new row is set to the row that asked |
 | `void spawn(entity, from_entity, count_field, const SpawnOptions&)` | The same with `SpawnOptions{parent_field, ordinal_field, every, offset}`: the rows one asking row gets in a tick are numbered in `ordinal_field` (0, 1, ...), and the line gives rows out only in ticks where `tick % every == offset` |
@@ -42,11 +42,28 @@ Describes a world in code. Every call validates; problems are collected in
 | `void stage_schedule(stage, every, offset = 0)` | Run the stage only in the ticks where `terni.tick % every == offset` |
 | `void clear(fields, every = 1, offset = 0)` | Zeroes fields (`"entity.field"`) at the start of the ticks where `terni.tick % every == offset`, without a stage |
 | `uint32_t create(entity, id = "")` | Adds a starting row; returns the row |
-| `void set(entity, row, field, raw, index = 0)` | Sets a starting value (`index` within a sized field) |
+| `void set(entity, row, field, raw, index = 0)` | Sets a starting value (`index` within a sized field). `raw` must fit the field's type ([below](#raw-values)) |
 | `uint32_t create_rows(entity, count)` | Adds `count` starting rows without ids; returns the first |
 | `void set_rows(entity, first_row, field, words)` | Sets whole starting rows of a field from raw words (a span), as `GameSim::write_field` takes them: `size` values per row, two words per money64 value |
 | `void add_modifier(bundle, entity, row, scale = fx::ONE, duration = 0)` | A modifier at the start |
 | `std::unique_ptr<Game> finish()` | Final validation, plus warnings (defines never given a value, order-dependent stages); check `ok()` |
+
+#### Raw values
+
+`set()` and the default in `field()` take a number as an `int64_t`. One that does not fit
+the field's type is an error, and nothing is stored:
+
+| Type | Raw values |
+| --- | --- |
+| `Quantity`, `Rate`, `Agg`, `Int` | -2,147,483,648 to 2,147,483,647 |
+| `Count` | 0 to 4,294,967,295 |
+| `Ref` | A row, or no row: `NO_ROW` and -1 mean the same |
+| `Money64` | Every `int64_t` |
+| Small types | What 8 or 16 bits hold; refs as above |
+
+Pass the number, not its bits: "no limit" in a `Count` is `0xFFFFFFFF`, not -1, and a
+`uint32_t` that holds the bits of a negative `Int` needs a cast to `int32_t` first.
+`set_rows()` takes 32-bit words, so in 32-bit fields either sign works there.
 
 ### `load_game`
 

@@ -293,6 +293,7 @@ public:
     explicit WorldBuilder(std::string root);
 
     uint32_t entity(const std::string& name, uint32_t capacity, Location where = {});
+    // `default_raw` is what a new row holds, in the raw format and range that set() takes.
     void field(uint32_t entity, const std::string& name, FieldType type, const std::string& ref_entity = "",
                uint32_t size = 1, int64_t default_raw = 0, Location where = {});
     // Rows of `entity` come and go during play: rules get <entity>_alive(i),
@@ -332,6 +333,9 @@ public:
 
     // starting state
     uint32_t create(uint32_t entity, const std::string& id = "", Location where = {});  // new row; returns row
+    // `raw` is the number itself, not its bits, and an error if it does not fit the field's
+    // type (see fits()): a count is never negative and holds up to 4294967295; quantity, rate,
+    // agg and int are signed 32-bit; for a ref to no row, NO_ROW and -1 are the same.
     void set(uint32_t entity, uint32_t row, const std::string& field, int64_t raw, uint32_t index = 0,
              Location where = {});
     // The same in bulk. create_rows() adds `count` rows without ids and returns the first

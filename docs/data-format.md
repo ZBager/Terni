@@ -63,7 +63,7 @@ planet = {
 | `count8`, `count16` | 0 to 255, 0 to 65,535 | small |
 | `ref8:<entity>`, `ref16:<entity>` | row index | small; the entity type may have at most 255 or 65,535 rows |
 
-A value or default that does not fit a small field is an error.
+A value or default that does not fit its type is an error.
 
 `size = N` gives each row N values. `default` is written in the field's own units
 (`default = 50` on a rate means 50.0).

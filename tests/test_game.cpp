@@ -415,6 +415,59 @@ int main() {
         CHECK(bulk.game().tables[town].columns == before && bulk.game().tables[town].count == 100);
     }
 
+    // values and defaults: what fits a field's type is stored as it is, anything else is an error
+    {
+        struct Case {
+            FieldType type;
+            std::vector<int64_t> good, bad;
+        };
+        const int64_t none = NO_ROW, past = int64_t(1) << 32;
+        const std::vector<int64_t> int_good{INT32_MIN, -1, 0, INT32_MAX};
+        const std::vector<int64_t> int_bad{int64_t(INT32_MIN) - 1, int64_t(INT32_MAX) + 1, none, 5000000000, INT64_MIN, INT64_MAX};
+        const Case cases[] = {
+            {FieldType::Int, int_good, int_bad},
+            {FieldType::Quantity, int_good, int_bad},
+            {FieldType::Rate, int_good, int_bad},
+            {FieldType::Agg, int_good, int_bad},
+            {FieldType::Count, {0, past / 2, past - 1}, {-1, INT32_MIN, past, INT64_MIN, INT64_MAX}},
+            {FieldType::Ref, {0, past - 2, none, -1}, {-2, INT32_MIN, past, INT64_MIN, INT64_MAX}},  // two ways to say no row
+            {FieldType::Money64, {INT64_MIN, -1, 0, none, past, INT64_MAX}, {}},
+        };
+        for (const Case& c : cases) {
+            const std::string to = c.type == FieldType::Ref ? "town" : "", name = type_name(c.type);
+            auto stored = [](WorldBuilder& b, size_t column) {
+                const auto& words = b.game().tables[0].columns[column];
+                const uint64_t high = words.size() > 1 ? uint32_t(words[1]) : 0;
+                return high << 32 | uint32_t(words[0]);
+            };
+            for (const int64_t raw : c.good) {
+                const uint64_t want = c.type == FieldType::Money64 ? uint64_t(raw) : uint64_t(uint32_t(raw));
+                WorldBuilder b;
+                const uint32_t town = b.entity("town", 1);
+                b.field(town, "v", c.type, to);
+                b.field(town, "d", c.type, to, 1, raw);
+                b.set(town, b.create(town), "v", raw);
+                CHECK(b.game().ok() && stored(b, 0) == want && stored(b, 1) == want);
+            }
+            for (const int64_t raw : c.bad) {
+                WorldBuilder b;
+                const uint32_t town = b.entity("town", 1);
+                b.field(town, "v", c.type, to, 1, 7);
+                b.field(town, "d", c.type, to, 1, raw);
+                b.set(town, b.create(town), "v", raw);
+                const std::string misfit = std::to_string(raw) + " does not fit " + name + " (";
+                CHECK(has_error(b.game(), "field 'd': default " + misfit));
+                CHECK(has_error(b.game(), "field 'v': " + misfit));
+                CHECK(b.game().errors.size() == 2 && stored(b, 0) == 7 && stored(b, 1) == 0);  // refused: nothing changes
+            }
+        }
+        WorldBuilder b;
+        const uint32_t town = b.entity("town", 1);
+        b.field(town, "pop", FieldType::Int);
+        b.set(town, b.create(town), "pop", 5000000000);
+        CHECK(has_error(*b.finish(), "field 'pop': 5000000000 does not fit int (-2147483648 to 2147483647)"));
+    }
+
     std::printf("test_game: %s\n", failures == 0 ? "PASS" : "FAIL");
     return failures == 0 ? 0 : 1;
 }
